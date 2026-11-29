@@ -7,6 +7,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import com.example.banking_transaction_system.dto.TransactionRequest;
 import com.example.banking_transaction_system.dto.TransactionResponse;
+import com.example.banking_transaction_system.dto.TransferRequest;
+import com.example.banking_transaction_system.dto.TransferResponse;
 import com.example.banking_transaction_system.entity.Account;
 import com.example.banking_transaction_system.entity.BankTransaction;
 import com.example.banking_transaction_system.enums.AccountStatus;
@@ -74,6 +76,58 @@ public class TransactionService {
 
         return createResponse(transaction, account, "Withdrawal successful");
     }
+
+    @Transactional 
+    public TransferResponse transfer(TransferRequest request){
+        validateDuplicateTransaction(request.transactionId());
+        if(request.sourceAccountId().equals((request.destinationAccountId()))){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Source and destination cant be same ");
+        }
+        Long firstId=Math.min(request.sourceAccountId(),request.destinationAccountId());
+        Long secondId=Math.max(request.sourceAccountId(),request.destinationAccountId());
+        Account firstAccount =getLockedAccount(firstId);
+        Account secondAccount = getLockedAccount(secondId);
+        Account sourceAccount = request.sourceAccountId().equals(firstId)?firstAccount:secondAccount;
+        Account destinationAccount = request.destinationAccountId().equals(firstId)?firstAccount:secondAccount;
+        BankTransaction transaction = new BankTransaction();
+        transaction.setTransactionId(request.transactionId());
+        transaction.setType(TransactionType.TRANSFER);
+        transaction.setAmount(request.amount());
+        transaction.setSourceAccount(sourceAccount);
+        transaction.setDestinationAccount(destinationAccount);
+        if(sourceAccount.getStatus()!= AccountStatus.ACTIVE||destinationAccount.getStatus()!=AccountStatus.ACTIVE){
+            transaction.setStatus(TransactionStatus.REJECTED);
+            transactionRepository.save(transaction);
+            return createTransferResponse(transaction,sourceAccount,destinationAccount,"Transfer rejected,one or both account inActive");
+        }
+        if(sourceAccount.getBalance().compareTo(request.amount())<0){
+            transaction.setStatus(TransactionStatus.REJECTED);
+            transactionRepository.save(transaction);
+            return createTransferResponse(transaction,sourceAccount,destinationAccount,"Transfer rejected ,insufficient balance");
+        }
+
+        BigDecimal sourceBalance = sourceAccount.getBalance().subtract(request.amount());
+        sourceAccount.setBalance(sourceBalance);
+        BigDecimal destinationBalance = destinationAccount.getBalance().add(request.amount());
+        destinationAccount.setBalance(destinationBalance);
+        transaction.setStatus(TransactionStatus.SUCCESS);
+        transactionRepository.save(transaction);
+        return createTransferResponse(transaction,sourceAccount,destinationAccount,"Transfer Successful");
+    }
+
+    private TransferResponse createTransferResponse(BankTransaction transaction,Account sourceAccount,Account destinationAccount,String message){
+        return new TransferResponse(
+            transaction.getTransactionId(),
+            sourceAccount.getAccountId(),
+            destinationAccount.getAccountId(),
+            transaction.getAmount(),
+            transaction.getStatus(),
+            sourceAccount.getBalance(),
+            destinationAccount.getBalance(),
+            transaction.getCreatedAt(),
+            message
+        );
+    }
     
     private TransactionResponse createResponse(BankTransaction transaction, Account account, String message) {
         return new TransactionResponse(
@@ -111,4 +165,6 @@ public class TransactionService {
             throw new ResponseStatusException(HttpStatus.CONFLICT,"Duplicate transaction id");
         }
     }
+
+
 }
