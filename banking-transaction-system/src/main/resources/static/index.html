@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BankCore | Banking Transaction System</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+
+<body>
+
+<div class="app-wrapper">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <div class="brand">
+            <i class="fa-solid fa-building-columns"></i>
+            <span>BankCore</span>
+        </div>
+
+        <div class="sidebar-label">MAIN MENU</div>
+
+        <nav class="sidebar-nav">
+
+            <a href="#" class="nav-link active" data-page="dashboard">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <div class="sidebar-label">BANKING MANAGEMENT</div>
+
+            <a href="#" class="nav-link" data-page="customers">
+                <i class="fa-solid fa-users"></i>
+                <span>Customers</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="accounts">
+                <i class="fa-solid fa-wallet"></i>
+                <span>Accounts</span>
+            </a>
+
+            <div class="sidebar-label">TRANSACTIONS</div>
+
+            <a href="#" class="nav-link" data-page="deposit">
+                <i class="fa-solid fa-circle-arrow-down"></i>
+                <span>Deposit</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="withdrawal">
+                <i class="fa-solid fa-circle-arrow-up"></i>
+                <span>Withdrawal</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="transfer">
+                <i class="fa-solid fa-right-left"></i>
+                <span>Fund Transfer</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="transactions">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>Transaction History</span>
+            </a>
+
+            <div class="sidebar-label">MONITORING & ANALYTICS</div>
+
+            <a href="#" class="nav-link" data-page="audit">
+                <i class="fa-solid fa-clipboard-list"></i>
+                <span>Audit Trail</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="failed">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <span>Failed Transactions</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="reports">
+                <i class="fa-solid fa-chart-column"></i>
+                <span>SQL Reports</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="performance">
+                <i class="fa-solid fa-gauge-high"></i>
+                <span>Performance Testing</span>
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-bottom-line"></div>
+            <i class="fa-solid fa-shield-halved"></i>
+            Secure Banking Platform
+            <small>BankCore v1.0</small>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+
+            <div class="d-flex align-items-center gap-3">
+
+                <button class="mobile-menu" id="mobile-menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+
+                <div>
+                    <div class="eyebrow">BANKING MANAGEMENT SYSTEM</div>
+                    <h1 id="page-title">Dashboard</h1>
+                </div>
+
+            </div>
+
+            <div class="topbar-right">
+
+                <div class="system-status">
+                    <span class="status-dot" id="connection-indicator"></span>
+                    <span id="connection-label">Checking connection...</span>
+                </div>
+
+                <div class="user-profile">
+                    <div class="avatar">NK</div>
+                    <div class="user-details">
+                        <strong>Administrator</strong>
+                        <small>System Admin</small>
+                    </div>
+                </div>
+
+            </div>
+
+        </header>
+
+
+        <!-- PAGE CONTENT -->
+        <div class="content-area">
+
+            <!-- DASHBOARD -->
+            <section id="dashboard" class="page-section active">
+
+                <div class="page-intro">
+                    <div>
+                        <h2>Welcome to BankCore</h2>
+                        <p>Monitor banking operations and transaction activities.</p>
+                    </div>
+
+                    <div class="intro-date">
+                        <i class="fa-regular fa-calendar"></i>
+                        <span id="current-date"></span>
+                    </div>
+                </div>
+
+                <div class="stat-grid">
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Total Customers</span>
+                            <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                        </div>
+                        <strong id="total-customers">—</strong>
+                        <small>Registered customers</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Total Accounts</span>
+                            <div class="stat-icon green"><i class="fa-solid fa-wallet"></i></div>
+                        </div>
+                        <strong id="total-accounts">—</strong>
+                        <small>Bank accounts</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Successful Transactions</span>
+                            <div class="stat-icon green"><i class="fa-solid fa-check-circle"></i></div>
+                        </div>
+                        <strong id="successful-transactions">—</strong>
+                        <small>Successful records</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Failed Transactions</span>
+                            <div class="stat-icon red"><i class="fa-solid fa-circle-exclamation"></i></div>
+                        </div>
+                        <strong id="failed-transactions">—</strong>
+                        <small>Failed / rejected records</small>
+                    </div>
+
+                </div>
+
+
+                <div class="dashboard-grid">
+
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Quick Actions</h3>
+                                <p>Access frequently used banking operations.</p>
+                            </div>
+                        </div>
+
+                        <div class="quick-actions">
+
+                            <button class="quick-action" data-page="customers">
+                                <i class="fa-solid fa-user-plus"></i>
+                                Add Customer
+                                <small>Register customer</small>
+                            </button>
+
+                            <button class="quick-action" data-page="accounts">
+                                <i class="fa-solid fa-plus-circle"></i>
+                                Create Account
+                                <small>Open bank account</small>
+                            </button>
+
+                            <button class="quick-action" data-page="deposit">
+                                <i class="fa-solid fa-money-bill-transfer"></i>
+                                Deposit Money
+                                <small>Add funds</small>
+                            </button>
+
+                            <button class="quick-action" data-page="withdrawal">
+                                <i class="fa-solid fa-money-bill-wave"></i>
+                                Withdraw
+                                <small>Withdraw funds</small>
+                            </button>
+
+                            <button class="quick-action" data-page="transfer">
+                                <i class="fa-solid fa-right-left"></i>
+                                Transfer
+                                <small>Transfer between accounts</small>
+                            </button>
+
+                            <button class="quick-action" data-page="transactions">
+                                <i class="fa-solid fa-list"></i>
+                                View History
+                                <small>Check transactions</small>
+                            </button>
+
+                        </div>
+                    </div>
+
+
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>System Overview</h3>
+                                <p>Core banking capabilities.</p>
+                            </div>
+                            <i class="fa-solid fa-shield-halved overview-icon"></i>
+                        </div>
+
+                        <div class="principles">
+                            <div><i class="fa-solid fa-circle-check"></i> Transaction processing</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Account balance validation</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Transaction audit logging</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Failed transaction tracking</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Performance monitoring</div>
+                        </div>
+                    </div>
+
+                </div>
+
+
+                <div class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Recent Transactions</h3>
+                            <p>Latest recorded transaction activity.</p>
+                        </div>
+
+                        <button class="btn btn-soft" data-page="transactions">
+                            View All <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>TRANSACTION ID</th>
+                                    <th>TYPE</th>
+                                    <th>AMOUNT</th>
+                                    <th>STATUS</th>
+                                    <th>CREATED AT</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-transactions">
+                                <tr><td colspan="5" class="empty-cell">Loading transactions...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+
+            <!-- OTHER PAGES -->
+            <section id="customers" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Customer Management</h2>
+                        <p>Register and manage bank customers.</p>
+                    </div>
+                </div>
+                <div id="customer-content"></div>
+            </section>
+
+
+            <section id="accounts" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Account Management</h2>
+                        <p>Manage bank accounts, balances and account status.</p>
+                    </div>
+                </div>
+                <div id="account-content"></div>
+            </section>
+
+
+            <section id="deposit" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Deposit Money</h2>
+                        <p>Credit funds into a bank account.</p>
+                    </div>
+                </div>
+                <div id="deposit-content"></div>
+            </section>
+
+
+            <section id="withdrawal" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Withdraw Money</h2>
+                        <p>Debit funds from a bank account.</p>
+                    </div>
+                </div>
+                <div id="withdrawal-content"></div>
+            </section>
+
+
+            <section id="transfer" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Fund Transfer</h2>
+                        <p>Transfer funds between bank accounts.</p>
+                    </div>
+                </div>
+                <div id="transfer-content"></div>
+            </section>
+
+
+            <section id="transactions" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Transaction History</h2>
+                        <p>View and track transaction records.</p>
+                    </div>
+                </div>
+                <div id="transaction-content"></div>
+            </section>
+
+
+            <section id="audit" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Transaction Audit Trail</h2>
+                        <p>Monitor recorded transaction events.</p>
+                    </div>
+                </div>
+                <div id="audit-content"></div>
+            </section>
+
+
+            <section id="failed" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Failed Transactions</h2>
+                        <p>Review unsuccessful and rejected transactions.</p>
+                    </div>
+                </div>
+                <div id="failed-content"></div>
+            </section>
+
+
+            <section id="reports" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>SQL Reports</h2>
+                        <p>Execute analytical reports from the banking database.</p>
+                    </div>
+                </div>
+                <div id="reports-content"></div>
+            </section>
+
+
+            <section id="performance" class="page-section">
+                <div class="page-intro">
+                    <div>
+                        <h2>Performance Testing</h2>
+                        <p>Evaluate transaction throughput and concurrent processing.</p>
+                    </div>
+                </div>
+                <div id="performance-content"></div>
+            </section>
+
+        </div>
+
+
+        <footer class="app-footer">
+            <span>© 2026 BankCore Banking System</span>
+            <span>Secure Transaction Management Platform</span>
+        </footer>
+
+    </main>
+
+</div>
+
+<div class="toast-region" id="toast-region"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+<script src="/js/api.js"></script>
+<script src="/js/app.js"></script>
+<script src="/js/dashboard.js"></script>
+<script src="/js/customer.js"></script>
+<script src="/js/account.js"></script>
+<script src="/js/transaction.js"></script>
+<script src="/js/audit.js"></script>
+<script src="/js/failed.js"></script>
+<script src="/js/reports.js"></script>
+<script src="/js/performance.js"></script>
+
+</body>
+</html>

@@ -1,0 +1,23 @@
+.stat-card {
+    transition: transform .2s, box-shadow .2s;
+}
+
+.stat-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 30px #182b4b10;
+}
+
+.dashboard-grid .panel {
+    min-height: 220px;
+}
+
+.quick-action:focus-visible,
+.nav-link:focus-visible {
+    outline: 2px solid #83a0ff;
+    outline-offset: 3px;
+}
+
+#recent-transactions td:first-child {
+    font-weight: 700;
+    color: #315be8;
+}
