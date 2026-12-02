@@ -4,13 +4,13 @@ import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
+import jakarta.persistence.*;
+
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import com.example.banking_transaction_system.enums.UserRole;
-
-import jakarta.persistence.*;
 
 @Entity
 @Table(name = "app_user")
@@ -43,46 +43,102 @@ public class AppUser implements UserDetails {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    public AppUser() {}
+    public AppUser() {
+    }
 
     @PrePersist
     protected void onCreate() {
-        if (createdAt == null) createdAt = LocalDateTime.now();
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+
+        if (role == null) {
+            role = UserRole.CUSTOMER;
+        }
     }
 
-    // ---- UserDetails methods ----
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(new SimpleGrantedAuthority("ROLE_" + role.name()));
+        return List.of(
+            new SimpleGrantedAuthority("ROLE_" + role.name())
+        );
     }
 
     @Override
-    public String getPassword() { return password; }
+    public String getUsername() {
+        return email;
+    }
 
     @Override
-    public String getUsername() { return email; }
+    public String getPassword() {
+        return password;
+    }
 
     @Override
-    public boolean isEnabled() { return enabled; }
+    public boolean isAccountNonExpired() {
+        return true;
+    }
 
-    // ---- Getters / Setters ----
-    public Long getId() { return id; }
+    @Override
+    public boolean isAccountNonLocked() {
+        return true;
+    }
 
-    public String getFullName() { return fullName; }
-    public void setFullName(String fullName) { this.fullName = fullName; }
+    @Override
+    public boolean isCredentialsNonExpired() {
+        return true;
+    }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    @Override
+    public boolean isEnabled() {
+        return enabled;
+    }
 
-    public void setPassword(String password) { this.password = password; }
+    public Long getId() {
+        return id;
+    }
 
-    public UserRole getRole() { return role; }
-    public void setRole(UserRole role) { this.role = role; }
+    public String getFullName() {
+        return fullName;
+    }
 
-    public Customer getCustomer() { return customer; }
-    public void setCustomer(Customer customer) { this.customer = customer; }
+    public String getEmail() {
+        return email;
+    }
 
-    public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public UserRole getRole() {
+        return role;
+    }
 
-    public LocalDateTime getCreatedAt() { return createdAt; }
+    public Customer getCustomer() {
+        return customer;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
+    }
+
+    public void setFullName(String fullName) {
+        this.fullName = fullName;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public void setPassword(String password) {
+        this.password = password;
+    }
+
+    public void setRole(UserRole role) {
+        this.role = role;
+    }
+
+    public void setCustomer(Customer customer) {
+        this.customer = customer;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
 }
