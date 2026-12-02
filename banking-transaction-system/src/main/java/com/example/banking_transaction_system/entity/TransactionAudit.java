@@ -1,14 +1,9 @@
+
 package com.example.banking_transaction_system.entity;
 
-import java.time.LocalDateTime;
+import jakarta.persistence.*;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "transaction_audit")
@@ -19,8 +14,9 @@ public class TransactionAudit {
     @Column(name = "audit_id")
     private Long auditId;
 
-    @Column(name = "transaction_id", nullable = false)
-    private Long transactionId;          // transactions.id (numeric, no FK)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "transaction_id", nullable = false)
+    private BankTransaction transaction;
 
     @Column(name = "event_timestamp", nullable = false)
     private LocalDateTime eventTimestamp;
@@ -28,10 +24,10 @@ public class TransactionAudit {
     @Column(name = "thread_name", length = 100)
     private String threadName;
 
-    @Column(name = "operation", nullable = false, length = 30)
+    @Column(nullable = false, length = 30)
     private String operation;
 
-    @Column(name = "result", nullable = false, length = 20)
+    @Column(nullable = false, length = 20)
     private String result;
 
     @Column(name = "duration_ms")
@@ -47,24 +43,55 @@ public class TransactionAudit {
         }
     }
 
-    public Long getAuditId() { return auditId; }
-    public void setAuditId(Long auditId) { this.auditId = auditId; }
+    public Long getAuditId() {
+        return auditId;
+    }
 
-    public Long getTransactionId() { return transactionId; }
-    public void setTransactionId(Long transactionId) { this.transactionId = transactionId; }
+    public BankTransaction getTransaction() {
+        return transaction;
+    }
 
-    public LocalDateTime getEventTimestamp() { return eventTimestamp; }
-    public void setEventTimestamp(LocalDateTime eventTimestamp) { this.eventTimestamp = eventTimestamp; }
+    public void setTransaction(BankTransaction transaction) {
+        this.transaction = transaction;
+    }
 
-    public String getThreadName() { return threadName; }
-    public void setThreadName(String threadName) { this.threadName = threadName; }
+    public LocalDateTime getEventTimestamp() {
+        return eventTimestamp;
+    }
 
-    public String getOperation() { return operation; }
-    public void setOperation(String operation) { this.operation = operation; }
+    public void setEventTimestamp(LocalDateTime eventTimestamp) {
+        this.eventTimestamp = eventTimestamp;
+    }
 
-    public String getResult() { return result; }
-    public void setResult(String result) { this.result = result; }
+    public String getThreadName() {
+        return threadName;
+    }
 
-    public Long getDurationMs() { return durationMs; }
-    public void setDurationMs(Long durationMs) { this.durationMs = durationMs; }
+    public void setThreadName(String threadName) {
+        this.threadName = threadName;
+    }
+
+    public String getOperation() {
+        return operation;
+    }
+
+    public void setOperation(String operation) {
+        this.operation = operation;
+    }
+
+    public String getResult() {
+        return result;
+    }
+
+    public void setResult(String result) {
+        this.result = result;
+    }
+
+    public Long getDurationMs() {
+        return durationMs;
+    }
+
+    public void setDurationMs(Long durationMs) {
+        this.durationMs = durationMs;
+    }
 }

@@ -1,0 +1,152 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title>BankCore | Create Account</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+          rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/auth.css">
+
+</head>
+
+<body>
+
+<div class="auth-container">
+
+    <div class="auth-brand">
+
+        <div class="brand-logo">BANKCORE</div>
+
+        <h1>Your banking journey starts here.</h1>
+
+        <p>
+            Register for a secure banking experience
+            with reliable transaction management.
+        </p>
+
+        <div class="brand-footer">
+            Secure Banking Platform · 2026
+        </div>
+
+    </div>
+
+    <div class="auth-content">
+
+        <div class="auth-card">
+
+            <div class="small-heading">CREATE ACCOUNT</div>
+
+            <h2>Join BankCore</h2>
+
+            <p class="text-muted">
+                Enter your details to register.
+            </p>
+
+            <div id="auth-message"
+                 class="alert"
+                 role="alert"
+                 hidden>
+            </div>
+
+            <form id="signup-form">
+
+                <div class="mb-3">
+
+                    <label class="form-label">Full Name</label>
+
+                    <input type="text"
+                           class="form-control"
+                           name="fullName"
+                           maxlength="100"
+                           required>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label class="form-label">Email</label>
+
+                    <input type="email"
+                           class="form-control"
+                           name="email"
+                           maxlength="150"
+                           required>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label class="form-label">Phone</label>
+
+                    <input type="tel"
+                           class="form-control"
+                           name="phone"
+                           pattern="[0-9]{10,15}"
+                           placeholder="10-15 digits"
+                           required>
+
+                </div>
+
+                <div class="mb-4">
+
+                    <label class="form-label">Password</label>
+
+                    <div class="password-field">
+                        <input type="password"
+                               class="form-control"
+                               id="signup-password"
+                               name="password"
+                               minlength="8"
+                               maxlength="72"
+                               required>
+                        <button type="button"
+                                class="password-toggle"
+                                data-target="signup-password"
+                                aria-label="Show password">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+
+                    <small class="text-muted">
+                        Minimum 8 characters.
+                    </small>
+
+                </div>
+
+                <button type="submit"
+                        class="btn btn-primary w-100"
+                        id="signup-button">
+
+                    Create Account
+
+                </button>
+
+            </form>
+
+            <p class="text-center mt-4">
+
+                Already registered?
+
+                <a href="/login.html">Sign in</a>
+
+            </p>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+
+</body>
+</html>

@@ -9,7 +9,7 @@
             <div class="panel-heading">
                 <div>
                     <h3>Benchmark Configuration</h3>
-                    <p>Configure concurrent transaction processing.</p>
+                    <p>Configure concurrent transaction processing using an isolated system benchmark account.</p>
                 </div>
             </div>
 
@@ -26,6 +26,7 @@
                             type="number"
                             name="transactionCount"
                             min="1"
+                            max="100000"
                             value="50000"
                             required>
 
@@ -52,16 +53,35 @@
 
                 <p class="form-hint">
                     Run separate tests using 1, 5, 10 and 20 workers.
-                    The benchmark should use real transaction processing.
+                    All benchmark transactions run against an isolated system account so customer balances remain untouched.
                 </p>
 
                 <div class="form-actions">
 
-                    <button class="btn btn-primary" type="submit">
+                    <button class="btn btn-primary" id="benchmark-submit-btn" type="submit">
                         <i class="fa-solid fa-play"></i>
                         Run Benchmark
                     </button>
 
+                </div>
+
+                <div id="bench-progress-wrap" class="mt-3" hidden>
+                    <div class="d-flex justify-content-between small mb-1">
+                        <span id="bench-progress-label">Running benchmark...</span>
+                        <span id="bench-progress-count">0 / 0</span>
+                    </div>
+                    <div class="progress" style="height: 18px; border-radius: 10px;">
+                        <div
+                            id="bench-progress-bar"
+                            class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
+                            role="progressbar"
+                            style="width: 0%;"
+                            aria-valuenow="0"
+                            aria-valuemin="0"
+                            aria-valuemax="100">
+                            0%
+                        </div>
+                    </div>
                 </div>
 
                 <div id="benchmark-result" class="result-message"></div>
@@ -112,6 +132,30 @@
         </div>
     `;
 
+    let activePollTimer = null;
+
+    function updateMetrics(statusData) {
+        const pct = statusData.progressPercent ?? 0;
+        const bar = document.getElementById("bench-progress-bar");
+        bar.style.width = `${pct}%`;
+        bar.setAttribute("aria-valuenow", String(pct));
+        bar.textContent = `${pct}%`;
+
+        document.getElementById("bench-progress-count").textContent =
+            `${statusData.completedTransactions ?? 0} / ${statusData.totalTransactions ?? 0}`;
+
+        document.getElementById("bench-time").textContent =
+            statusData.totalTimeMs != null ? `${statusData.totalTimeMs} ms` : "—";
+
+        document.getElementById("bench-success").textContent =
+            statusData.successfulTransactions ?? "—";
+
+        document.getElementById("bench-failed").textContent =
+            statusData.failedTransactions ?? "—";
+
+        document.getElementById("bench-tps").textContent =
+            statusData.tps ?? "—";
+    }
 
     document.getElementById("benchmark-form").addEventListener(
         "submit",
@@ -119,49 +163,75 @@
 
             event.preventDefault();
 
-            const form = event.target;
-
-            const result = document.getElementById("benchmark-result");
-
-            const data = Object.fromEntries(
-                new FormData(form).entries()
-            );
-
-            data.transactionCount = Number(data.transactionCount);
-
-            data.workerCount = Number(data.workerCount);
-
-            try {
-
-                const response = await Api.post(
-                    API_CONFIG.endpoints.performance,
-                    data
-                );
-
-                result.className = "result-message show ok";
-
-                result.textContent = "Benchmark completed successfully.";
-
-                document.getElementById("bench-time").textContent =
-                    response.totalTimeMs ?? "—";
-
-                document.getElementById("bench-success").textContent =
-                    response.successfulTransactions ?? "—";
-
-                document.getElementById("bench-failed").textContent =
-                    response.failedTransactions ?? "—";
-
-                document.getElementById("bench-tps").textContent =
-                    response.tps ?? "—";
-
-            } catch (error) {
-
-                result.className = "result-message show error";
-
-                result.textContent = error.message;
-
+            if (activePollTimer) {
+                clearInterval(activePollTimer);
+                activePollTimer = null;
             }
 
+            const form = event.target;
+            const submitBtn = document.getElementById("benchmark-submit-btn");
+            const result = document.getElementById("benchmark-result");
+            const progressWrap = document.getElementById("bench-progress-wrap");
+            const progressLabel = document.getElementById("bench-progress-label");
+            const bar = document.getElementById("bench-progress-bar");
+
+            const data = Object.fromEntries(new FormData(form).entries());
+            data.transactionCount = Number(data.transactionCount);
+            data.workerCount = Number(data.workerCount);
+
+            submitBtn.disabled = true;
+            result.className = "result-message";
+            result.textContent = "";
+            progressWrap.hidden = false;
+            progressLabel.textContent = `Running with ${data.workerCount} worker(s)...`;
+            bar.className = "progress-bar progress-bar-striped progress-bar-animated bg-primary";
+            updateMetrics({
+                progressPercent: 0,
+                completedTransactions: 0,
+                totalTransactions: data.transactionCount
+            });
+
+            try {
+                const startRes = await Api.post("/api/performance/start", data);
+                const jobId = startRes.jobId;
+
+                activePollTimer = setInterval(async () => {
+                    try {
+                        const statusData = await Api.get(`/api/performance/status/${jobId}`);
+                        updateMetrics(statusData);
+
+                        if (statusData.status === "COMPLETED") {
+                            clearInterval(activePollTimer);
+                            activePollTimer = null;
+                            submitBtn.disabled = false;
+                            progressLabel.textContent = "Benchmark completed";
+                            bar.className = "progress-bar bg-success";
+                            result.className = "result-message show ok";
+                            result.textContent = "Benchmark completed successfully.";
+                        } else if (statusData.status === "FAILED") {
+                            clearInterval(activePollTimer);
+                            activePollTimer = null;
+                            submitBtn.disabled = false;
+                            progressLabel.textContent = "Benchmark failed";
+                            bar.className = "progress-bar bg-danger";
+                            result.className = "result-message show error";
+                            result.textContent = statusData.errorMessage || "Benchmark failed.";
+                        }
+                    } catch (pollErr) {
+                        clearInterval(activePollTimer);
+                        activePollTimer = null;
+                        submitBtn.disabled = false;
+                        result.className = "result-message show error";
+                        result.textContent = pollErr.message;
+                    }
+                }, 250);
+
+            } catch (error) {
+                submitBtn.disabled = false;
+                progressWrap.hidden = true;
+                result.className = "result-message show error";
+                result.textContent = error.message;
+            }
         }
     );
 

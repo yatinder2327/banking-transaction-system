@@ -1,3 +1,4 @@
+
 (() => {
 
     const container = document.getElementById("customer-content");
@@ -60,6 +61,11 @@
                     <div class="form-field">
                         <label>Phone Number</label>
                         <input class="form-control" name="phone" required>
+                    </div>
+
+                    <div class="form-field">
+                        <label>Address</label>
+                        <input class="form-control" name="address">
                     </div>
 
                 </div>

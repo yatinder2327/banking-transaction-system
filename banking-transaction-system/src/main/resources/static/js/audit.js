@@ -1,3 +1,4 @@
+
 (() => {
 
     const container = document.getElementById("audit-content");
@@ -13,9 +14,14 @@
                     <p>Review persisted audit events.</p>
                 </div>
 
-                <button class="btn btn-soft" id="load-audit">
-                    <i class="fa-solid fa-rotate"></i> Refresh
-                </button>
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-danger" id="clear-benchmark-audit">
+                        <i class="fa-solid fa-trash"></i> Clear Benchmark Logs
+                    </button>
+                    <button class="btn btn-soft" id="load-audit">
+                        <i class="fa-solid fa-rotate"></i> Refresh
+                    </button>
+                </div>
 
             </div>
 
@@ -111,6 +117,23 @@
 
 
     document.getElementById("load-audit").onclick = loadAudit;
+
+    document.getElementById("clear-benchmark-audit").onclick = async () => {
+        if (!confirm("Delete all performance benchmark (PERF-*) audit and transaction records?")) {
+            return;
+        }
+        const btn = document.getElementById("clear-benchmark-audit");
+        btn.disabled = true;
+        try {
+            const res = await Api.delete("/api/audit/benchmark");
+            BankCore.toast(`Cleared ${res.auditsDeleted ?? 0} benchmark audit record(s).`);
+            await loadAudit();
+        } catch (error) {
+            BankCore.toast(error.message);
+        } finally {
+            btn.disabled = false;
+        }
+    };
 
 
     window.addEventListener("bankcore:pagechange", event => {

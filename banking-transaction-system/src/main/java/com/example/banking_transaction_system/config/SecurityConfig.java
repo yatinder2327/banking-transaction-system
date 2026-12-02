@@ -1,3 +1,4 @@
+
 package com.example.banking_transaction_system.config;
 
 import org.springframework.context.annotation.Bean;
@@ -30,9 +31,7 @@ public class SecurityConfig {
 
     @Bean
     public AuthenticationManager authenticationManager(
-            AuthenticationConfiguration configuration)
-            throws Exception {
-
+            AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
     }
 
@@ -64,13 +63,12 @@ public class SecurityConfig {
 
             .authorizeHttpRequests(auth -> auth
 
+                // Public pages and resources
                 .requestMatchers(
                     "/",
                     "/index.html",
-                    "/Index.html",
                     "/login.html",
                     "/signup.html",
-                    "/customer-home.html",
                     "/css/**",
                     "/js/**",
                     "/favicon.ico",
@@ -79,6 +77,14 @@ public class SecurityConfig {
                     "/api/auth/login"
                 ).permitAll()
 
+                // Admin dashboard
+                .requestMatchers("/Index.html").hasRole("ADMIN")
+
+                // Customer dashboard and self-service APIs
+                .requestMatchers("/customer-home.html").hasRole("CUSTOMER")
+                .requestMatchers("/api/me/**").hasRole("CUSTOMER")
+
+                // Admin-only banking APIs
                 .requestMatchers(
                     "/api/customers/**",
                     "/api/accounts/**",
@@ -89,6 +95,7 @@ public class SecurityConfig {
                     "/api/performance/**"
                 ).hasRole("ADMIN")
 
+                // Authenticated user APIs
                 .requestMatchers(
                     "/api/auth/me",
                     "/api/auth/logout"
@@ -102,14 +109,12 @@ public class SecurityConfig {
             .logout(logout -> logout.disable())
 
             .exceptionHandling(exceptions -> exceptions
-
                 .authenticationEntryPoint((request, response, exception) ->
                     response.sendError(
                         HttpStatus.UNAUTHORIZED.value(),
                         "Authentication required"
                     )
                 )
-
                 .accessDeniedHandler((request, response, exception) ->
                     response.sendError(
                         HttpStatus.FORBIDDEN.value(),

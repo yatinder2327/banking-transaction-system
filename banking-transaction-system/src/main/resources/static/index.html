@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -129,11 +130,23 @@
                     <span id="connection-label">Checking connection...</span>
                 </div>
 
-                <div class="user-profile">
-                    <div class="avatar">NK</div>
+                <div class="user-profile" id="user-profile-menu" tabindex="0">
+                    <div class="avatar" id="user-avatar">AD</div>
                     <div class="user-details">
-                        <strong>Administrator</strong>
-                        <small>System Admin</small>
+                        <strong id="user-display-name">Administrator</strong>
+                        <small id="user-display-role">System Admin</small>
+                    </div>
+                    <i class="fa-solid fa-chevron-down user-caret"></i>
+
+                    <div class="user-menu-dropdown" id="user-menu-dropdown">
+                        <div class="user-menu-header">
+                            <strong id="menu-user-name">Administrator</strong>
+                            <small id="menu-user-email">admin@bankcore.com</small>
+                        </div>
+                        <button type="button" class="user-menu-item danger" id="admin-logout-button">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>Logout</span>
+                        </button>
                     </div>
                 </div>
 
@@ -177,7 +190,7 @@
                             <div class="stat-icon green"><i class="fa-solid fa-wallet"></i></div>
                         </div>
                         <strong id="total-accounts">—</strong>
-                        <small>Bank accounts</small>
+                        <small>Active accounts</small>
                     </div>
 
                     <div class="stat-card">
@@ -309,111 +322,51 @@
 
             <!-- OTHER PAGES -->
             <section id="customers" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Customer Management</h2>
-                        <p>Register and manage bank customers.</p>
-                    </div>
-                </div>
                 <div id="customer-content"></div>
             </section>
 
 
             <section id="accounts" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Account Management</h2>
-                        <p>Manage bank accounts, balances and account status.</p>
-                    </div>
-                </div>
                 <div id="account-content"></div>
             </section>
 
 
             <section id="deposit" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Deposit Money</h2>
-                        <p>Credit funds into a bank account.</p>
-                    </div>
-                </div>
                 <div id="deposit-content"></div>
             </section>
 
 
             <section id="withdrawal" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Withdraw Money</h2>
-                        <p>Debit funds from a bank account.</p>
-                    </div>
-                </div>
                 <div id="withdrawal-content"></div>
             </section>
 
 
             <section id="transfer" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Fund Transfer</h2>
-                        <p>Transfer funds between bank accounts.</p>
-                    </div>
-                </div>
                 <div id="transfer-content"></div>
             </section>
 
 
             <section id="transactions" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Transaction History</h2>
-                        <p>View and track transaction records.</p>
-                    </div>
-                </div>
                 <div id="transaction-content"></div>
             </section>
 
 
             <section id="audit" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Transaction Audit Trail</h2>
-                        <p>Monitor recorded transaction events.</p>
-                    </div>
-                </div>
                 <div id="audit-content"></div>
             </section>
 
 
             <section id="failed" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Failed Transactions</h2>
-                        <p>Review unsuccessful and rejected transactions.</p>
-                    </div>
-                </div>
                 <div id="failed-content"></div>
             </section>
 
 
             <section id="reports" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>SQL Reports</h2>
-                        <p>Execute analytical reports from the banking database.</p>
-                    </div>
-                </div>
                 <div id="reports-content"></div>
             </section>
 
 
             <section id="performance" class="page-section">
-                <div class="page-intro">
-                    <div>
-                        <h2>Performance Testing</h2>
-                        <p>Evaluate transaction throughput and concurrent processing.</p>
-                    </div>
-                </div>
                 <div id="performance-content"></div>
             </section>
 

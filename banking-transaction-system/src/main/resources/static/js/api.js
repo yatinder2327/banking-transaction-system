@@ -1,17 +1,21 @@
-/*
- * BANKCORE API CONFIGURATION
- * Match these URLs with your actual Spring Boot controllers.
- */
 
 const API_CONFIG = {
     baseUrl: "",
 
     endpoints: {
+        auth: {
+            csrf: "/api/auth/csrf",
+            signup: "/api/auth/signup",
+            login: "/api/auth/login",
+            me: "/api/auth/me",
+            logout: "/api/auth/logout"
+        },
+
         customers: "/api/customers",
         accounts: "/api/accounts",
 
         deposit: "/api/transactions/deposit",
-        withdrawal: "/api/transactions/withdrawal",
+        withdrawal: "/api/transactions/withdraw",
         transfer: "/api/transactions/transfer",
 
         transactions: "/api/transactions",
@@ -33,31 +37,68 @@ const API_CONFIG = {
 
 const Api = {
 
+    async csrfToken() {
+
+        const response = await fetch(
+            API_CONFIG.endpoints.auth.csrf,
+            {
+                credentials: "same-origin"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Unable to get CSRF token");
+        }
+
+        const data = await response.json();
+
+        return data.token;
+    },
+
     async request(path, options = {}) {
+
+        const method = (options.method || "GET").toUpperCase();
+
+        const headers = {
+            "Accept": "application/json",
+            ...(options.body
+                ? { "Content-Type": "application/json" }
+                : {}),
+            ...options.headers
+        };
+
+        if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
+            headers["X-XSRF-TOKEN"] = await this.csrfToken();
+        }
 
         const response = await fetch(API_CONFIG.baseUrl + path, {
             ...options,
-            headers: {
-                "Content-Type": "application/json",
-                ...options.headers
-            }
+            method,
+            headers,
+            credentials: "same-origin"
         });
 
-        const text = await response.text();
+        const raw = await response.text();
 
         let data = null;
 
         try {
-            data = text ? JSON.parse(text) : null;
+            data = raw ? JSON.parse(raw) : null;
         } catch {
-            data = text;
+            data = raw;
         }
 
         if (!response.ok) {
+
+            if (response.status === 401) {
+                throw new Error("Please login first.");
+            }
+
             throw new Error(
+                data?.detail ||
                 data?.message ||
                 data?.error ||
-                `Request failed: HTTP ${response.status}`
+                `HTTP Error ${response.status}`
             );
         }
 
@@ -72,6 +113,12 @@ const Api = {
         return this.request(path, {
             method: "POST",
             body: JSON.stringify(body)
+        });
+    },
+
+    delete(path) {
+        return this.request(path, {
+            method: "DELETE"
         });
     }
 };

@@ -1,3 +1,4 @@
+
 (() => {
 
     const container = document.getElementById("failed-content");
@@ -62,7 +63,7 @@
 
             tbody.innerHTML = records.map(record => `
 
-                <tr>
+                <tr class="tx-row-failed">
 
                     <td>${BankCore.esc(record.transactionId)}</td>
 

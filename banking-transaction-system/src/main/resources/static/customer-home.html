@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BankCore | Customer Portal</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="/css/style.css">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/responsive.css">
+</head>
+
+<body>
+
+<div class="app-wrapper">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <div class="brand">
+            <i class="fa-solid fa-building-columns"></i>
+            <span>BankCore</span>
+        </div>
+
+        <div class="sidebar-label">MAIN MENU</div>
+
+        <nav class="sidebar-nav">
+
+            <a href="#" class="nav-link active" data-page="dashboard">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <div class="sidebar-label">MY ACCOUNTS</div>
+
+            <a href="#" class="nav-link" data-page="accounts">
+                <i class="fa-solid fa-wallet"></i>
+                <span>My Accounts</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="request-account">
+                <i class="fa-solid fa-file-circle-plus"></i>
+                <span>Request Account</span>
+            </a>
+
+            <div class="sidebar-label">BANKING SERVICES</div>
+
+            <a href="#" class="nav-link" data-page="deposit">
+                <i class="fa-solid fa-circle-arrow-down"></i>
+                <span>Deposit</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="withdraw">
+                <i class="fa-solid fa-circle-arrow-up"></i>
+                <span>Withdraw</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="transfer">
+                <i class="fa-solid fa-right-left"></i>
+                <span>Fund Transfer</span>
+            </a>
+
+            <a href="#" class="nav-link" data-page="transactions">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span>Transaction History</span>
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="sidebar-bottom-line"></div>
+            <i class="fa-solid fa-shield-halved"></i>
+            Secure Banking Platform
+            <small>BankCore Customer</small>
+        </div>
+
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TOPBAR -->
+        <header class="topbar">
+
+            <div class="d-flex align-items-center gap-3">
+                <button class="mobile-menu" id="mobile-menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
+                <div>
+                    <div class="eyebrow">CUSTOMER PORTAL</div>
+                    <h1 id="page-title">Dashboard</h1>
+                </div>
+            </div>
+
+            <div class="topbar-right">
+
+                <div class="system-status">
+                    <span class="status-dot online" id="connection-indicator"></span>
+                    <span id="connection-label">Portal Connected</span>
+                </div>
+
+                <div class="user-profile" id="user-profile-menu" tabindex="0">
+                    <div class="avatar" id="user-avatar">CU</div>
+                    <div class="user-details">
+                        <strong id="user-display-name">Customer</strong>
+                        <small id="user-display-role">CUSTOMER</small>
+                    </div>
+                    <i class="fa-solid fa-chevron-down user-caret"></i>
+
+                    <div class="user-menu-dropdown" id="user-menu-dropdown">
+                        <div class="user-menu-header">
+                            <strong id="menu-user-name">Customer</strong>
+                            <small id="menu-user-email"></small>
+                        </div>
+                        <button type="button" class="user-menu-item danger" id="logout-button">
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>Logout</span>
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+        </header>
+
+        <!-- PAGE CONTENT -->
+        <div class="content-area">
+
+            <!-- DASHBOARD -->
+            <section id="dashboard" class="page-section active">
+
+                <div class="page-intro">
+                    <div>
+                        <h2 id="welcome-name">Welcome to BankCore</h2>
+                        <p>Manage your accounts, balances, and personal transactions.</p>
+                    </div>
+                    <div class="intro-date">
+                        <i class="fa-regular fa-calendar"></i>
+                        <span id="current-date"></span>
+                    </div>
+                </div>
+
+                <div id="dashboard-gate-alert" class="alert alert-info mb-3" hidden></div>
+
+                <div class="stat-grid">
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Active Accounts</span>
+                            <div class="stat-icon"><i class="fa-solid fa-wallet"></i></div>
+                        </div>
+                        <strong id="stat-total-accounts">—</strong>
+                        <small>Active bank accounts</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Total Balance</span>
+                            <div class="stat-icon green"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+                        </div>
+                        <strong id="stat-total-balance">—</strong>
+                        <small>Across active accounts</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Completed Txns</span>
+                            <div class="stat-icon"><i class="fa-solid fa-check-double"></i></div>
+                        </div>
+                        <strong id="stat-success-tx">—</strong>
+                        <small>Successful operations</small>
+                    </div>
+
+                    <div class="stat-card">
+                        <div class="stat-top">
+                            <span>Pending Approval</span>
+                            <div class="stat-icon red"><i class="fa-solid fa-hourglass-half"></i></div>
+                        </div>
+                        <strong id="stat-pending-accounts">—</strong>
+                        <small>Awaiting admin review</small>
+                    </div>
+                </div>
+
+                <div class="dashboard-grid">
+
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Quick Actions</h3>
+                                <p>Jump directly to your banking services.</p>
+                            </div>
+                        </div>
+
+                        <div class="quick-actions">
+                            <button class="quick-action" data-page="deposit">
+                                <i class="fa-solid fa-circle-arrow-down"></i>
+                                Deposit
+                                <small>Add funds</small>
+                            </button>
+
+                            <button class="quick-action" data-page="withdraw">
+                                <i class="fa-solid fa-circle-arrow-up"></i>
+                                Withdraw
+                                <small>Debit funds</small>
+                            </button>
+
+                            <button class="quick-action" data-page="transfer">
+                                <i class="fa-solid fa-right-left"></i>
+                                Transfer
+                                <small>Send money</small>
+                            </button>
+
+                            <button class="quick-action" data-page="request-account">
+                                <i class="fa-solid fa-file-circle-plus"></i>
+                                Request Account
+                                <small>Open new account</small>
+                            </button>
+
+                            <button class="quick-action" data-page="accounts">
+                                <i class="fa-solid fa-wallet"></i>
+                                My Accounts
+                                <small>Balances &amp; status</small>
+                            </button>
+
+                            <button class="quick-action" data-page="transactions">
+                                <i class="fa-solid fa-clock-rotate-left"></i>
+                                History
+                                <small>View all txns</small>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Security &amp; Guarantees</h3>
+                                <p>How BankCore protects your money.</p>
+                            </div>
+                            <i class="fa-solid fa-shield-halved overview-icon"></i>
+                        </div>
+
+                        <div class="principles">
+                            <div><i class="fa-solid fa-circle-check"></i> Pessimistic row-level balance locking</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Zero negative-balance withdrawals</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Duplicate transaction ID protection</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Full transaction audit trail</div>
+                            <div><i class="fa-solid fa-circle-check"></i> Admin-verified account activation</div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <div class="panel mt-3">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Recent Transactions</h3>
+                            <p>Your latest deposits, withdrawals, and transfers.</p>
+                        </div>
+                        <a href="#" class="btn btn-soft" data-page="transactions">
+                            View All <i class="fa-solid fa-arrow-right"></i>
+                        </a>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>TRANSACTION ID</th>
+                                    <th>TYPE</th>
+                                    <th>AMOUNT</th>
+                                    <th>STATUS</th>
+                                    <th>CREATED AT</th>
+                                </tr>
+                            </thead>
+                            <tbody id="recent-tx-rows">
+                                <tr><td colspan="5" class="empty-cell">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </section>
+
+            <!-- MY ACCOUNTS -->
+            <section id="accounts" class="page-section">
+                <div id="my-account-cards" class="account-cards-grid"></div>
+
+                <div class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>Account Directory</h3>
+                            <p>Only active accounts can perform deposits, withdrawals, and transfers.</p>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button class="btn btn-soft" id="refresh-accounts-btn">
+                                <i class="fa-solid fa-rotate"></i> Refresh
+                            </button>
+                            <a href="#" class="btn btn-primary" data-page="request-account">
+                                <i class="fa-solid fa-plus"></i> Request Account
+                            </a>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>ACCOUNT ID</th>
+                                    <th>ACCOUNT NUMBER</th>
+                                    <th>BALANCE</th>
+                                    <th>STATUS</th>
+                                    <th>CREATED AT</th>
+                                </tr>
+                            </thead>
+                            <tbody id="my-accounts-rows">
+                                <tr><td colspan="5" class="empty-cell">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- REQUEST ACCOUNT -->
+            <section id="request-account" class="page-section">
+                <div class="service-layout">
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="service-header-badge">
+                                    <i class="fa-solid fa-file-circle-plus"></i>
+                                </div>
+                                <div>
+                                    <h3>Open a New BankCore Account</h3>
+                                    <p>Request an account and unlock self-service banking once approved.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="text-muted small mb-4">
+                            A unique 16-character account number will be generated immediately. Your request enters
+                            <strong>PENDING_APPROVAL</strong> status until an administrator reviews and activates it.
+                        </p>
+
+                        <div class="form-actions">
+                            <button class="btn btn-primary" id="request-account-btn" type="button">
+                                <i class="fa-solid fa-paper-plane"></i> Submit Account Request
+                            </button>
+                        </div>
+
+                        <div id="account-request-msg" class="result-message"></div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div>
+                                <h3>Approval Workflow</h3>
+                                <p>How activation works.</p>
+                            </div>
+                        </div>
+
+                        <div class="service-tips mt-0">
+                            <div class="service-tip-item">
+                                <i class="fa-solid fa-1"></i>
+                                <div><strong>Submit Request</strong><br>Creates your account in <code>PENDING_APPROVAL</code> state.</div>
+                            </div>
+                            <div class="service-tip-item">
+                                <i class="fa-solid fa-2"></i>
+                                <div><strong>Admin Review</strong><br>An administrator verifies and approves your request.</div>
+                            </div>
+                            <div class="service-tip-item">
+                                <i class="fa-solid fa-3"></i>
+                                <div><strong>Unlock Services</strong><br>Deposit, Withdraw, and Transfer unlock automatically.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- DEPOSIT -->
+            <section id="deposit" class="page-section">
+                <div class="service-layout">
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="service-header-badge green">
+                                    <i class="fa-solid fa-circle-arrow-down"></i>
+                                </div>
+                                <div>
+                                    <h3>Deposit Funds</h3>
+                                    <p>Instantly credit funds into your active account.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="service-gate-banner alert alert-info" hidden></div>
+
+                        <form id="cust-deposit-form" class="service-form">
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label>Select Account</label>
+                                    <select class="form-select account-select" name="accountId" data-preview="deposit-preview" required></select>
+                                </div>
+                                <div class="form-field">
+                                    <label>Amount (INR)</label>
+                                    <div class="currency-input-wrap">
+                                        <span class="currency-prefix">₹</span>
+                                        <input class="form-control" id="cust-deposit-amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="amount-chips" data-target="cust-deposit-amount">
+                                <button type="button" class="amount-chip" data-amount="500">+ ₹500</button>
+                                <button type="button" class="amount-chip" data-amount="1000">+ ₹1,000</button>
+                                <button type="button" class="amount-chip" data-amount="5000">+ ₹5,000</button>
+                                <button type="button" class="amount-chip" data-amount="10000">+ ₹10,000</button>
+                            </div>
+
+                            <div class="form-actions">
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="fa-solid fa-check"></i> Submit Deposit
+                                </button>
+                                <button class="btn btn-light" type="reset">Clear</button>
+                            </div>
+                            <div id="cust-deposit-result" class="result-message"></div>
+                        </form>
+                    </div>
+
+                    <div>
+                        <div class="account-summary-card" id="deposit-preview">
+                            <div class="summary-eyebrow">SELECTED ACCOUNT</div>
+                            <div class="summary-balance">—</div>
+                            <div class="summary-meta">
+                                <span>Account: <code>—</code></span>
+                                <span>ACTIVE</span>
+                            </div>
+                        </div>
+
+                        <div class="service-tips">
+                            <div class="service-tip-item">
+                                <i class="fa-solid fa-shield-halved"></i>
+                                <div>Every deposit is committed atomically with a unique transaction ID and audit log.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- WITHDRAW -->
+            <section id="withdraw" class="page-section">
+                <div class="service-layout">
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="service-header-badge amber">
+                                    <i class="fa-solid fa-circle-arrow-up"></i>
+                                </div>
+                                <div>
+                                    <h3>Withdraw Funds</h3>
+                                    <p>Safely debit funds from your available balance.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="service-gate-banner alert alert-info" hidden></div>
+
+                        <form id="cust-withdraw-form" class="service-form">
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label>Select Account</label>
+                                    <select class="form-select account-select" name="accountId" data-preview="withdraw-preview" required></select>
+                                </div>
+                                <div class="form-field">
+                                    <label>Amount (INR)</label>
+                                    <div class="currency-input-wrap">
+                                        <span class="currency-prefix">₹</span>
+                                        <input class="form-control" id="cust-withdraw-amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="amount-chips" data-target="cust-withdraw-amount">
+                                <button type="button" class="amount-chip" data-amount="500">₹500</button>
+                                <button type="button" class="amount-chip" data-amount="1000">₹1,000</button>
+                                <button type="button" class="amount-chip" data-amount="5000">₹5,000</button>
+                                <button type="button" class="amount-chip" data-amount="10000">₹10,000</button>
+                            </div>
+
+                            <div class="form-actions">
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> Submit Withdrawal
+                                </button>
+                                <button class="btn btn-light" type="reset">Clear</button>
+                            </div>
+                            <div id="cust-withdraw-result" class="result-message"></div>
+                        </form>
+                    </div>
+
+                    <div>
+                        <div class="account-summary-card" id="withdraw-preview">
+                            <div class="summary-eyebrow">AVAILABLE BALANCE</div>
+                            <div class="summary-balance">—</div>
+                            <div class="summary-meta">
+                                <span>Account: <code>—</code></span>
+                                <span>ACTIVE</span>
+                            </div>
+                        </div>
+
+                        <div class="service-tips">
+                            <div class="service-tip-item">
+                                <i class="fa-solid fa-lock"></i>
+                                <div>Row-level pessimistic locking prevents overdrafts even under concurrent requests.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TRANSFER -->
+            <section id="transfer" class="page-section">
+                <div class="service-layout">
+                    <div class="panel">
+                        <div class="panel-heading">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="service-header-badge">
+                                    <i class="fa-solid fa-right-left"></i>
+                                </div>
+                                <div>
+                                    <h3>Fund Transfer</h3>
+                                    <p>Send money to any active BankCore account number.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="service-gate-banner alert alert-info" hidden></div>
+
+                        <form id="cust-transfer-form" class="service-form">
+                            <div class="form-grid">
+                                <div class="form-field">
+                                    <label>From Account</label>
+                                    <select class="form-select account-select" name="sourceAccountId" data-preview="transfer-preview" required></select>
+                                </div>
+                                <div class="form-field">
+                                    <label>Destination Account Number</label>
+                                    <input class="form-control" name="destinationAccountNumber" placeholder="16-char account number" required>
+                                </div>
+                                <div class="form-field">
+                                    <label>Amount (INR)</label>
+                                    <div class="currency-input-wrap">
+                                        <span class="currency-prefix">₹</span>
+                                        <input class="form-control" id="cust-transfer-amount" name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="amount-chips" data-target="cust-transfer-amount">
+                                <button type="button" class="amount-chip" data-amount="500">₹500</button>
+                                <button type="button" class="amount-chip" data-amount="1000">₹1,000</button>
+                                <button type="button" class="amount-chip" data-amount="5000">₹5,000</button>
+                                <button type="button" class="amount-chip" data-amount="10000">₹10,000</button>
+                            </div>
+
+                            <div class="form-actions">
+                                <button class="btn btn-primary" type="submit">
+                                    <i class="fa-solid fa-paper-plane"></i> Submit Transfer
+                                </button>
+                                <button class="btn btn-light" type="reset">Clear</button>
+                            </div>
+                            <div id="cust-transfer-result" class="result-message"></div>
+                        </form>
+                    </div>
+
+                    <div>
+                        <div class="account-summary-card" id="transfer-preview">
+                            <div class="summary-eyebrow">SOURCE ACCOUNT</div>
+                            <div class="summary-balance">—</div>
+                            <div class="summary-meta">
+                                <span>Account: <code>—</code></span>
+                                <span>ACTIVE</span>
+                            </div>
+                        </div>
+
+                        <div class="service-tips">
+                            <div class="service-tip-item">
+                                <i class="fa-solid fa-diagram-project"></i>
+                                <div>Transfers lock source &amp; destination accounts in deterministic order to prevent deadlocks.</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TRANSACTION HISTORY -->
+            <section id="transactions" class="page-section">
+                <div class="panel">
+                    <div class="panel-heading">
+                        <div>
+                            <h3>My Transactions</h3>
+                            <p>Deposits, withdrawals, and transfers linked to your accounts.</p>
+                        </div>
+                        <div class="d-flex gap-2 align-items-center">
+                            <select class="form-select form-select-sm" id="tx-type-filter" style="width:auto;">
+                                <option value="ALL">All Types</option>
+                                <option value="DEPOSIT">Deposit</option>
+                                <option value="WITHDRAWAL">Withdrawal</option>
+                                <option value="TRANSFER">Transfer</option>
+                            </select>
+                            <button class="btn btn-soft" id="refresh-tx-btn">
+                                <i class="fa-solid fa-rotate"></i> Refresh
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="table-responsive">
+                        <table class="table">
+                            <thead>
+                                <tr>
+                                    <th>TRANSACTION ID</th>
+                                    <th>TYPE</th>
+                                    <th>AMOUNT</th>
+                                    <th>STATUS</th>
+                                    <th>CREATED AT</th>
+                                </tr>
+                            </thead>
+                            <tbody id="my-tx-rows">
+                                <tr><td colspan="5" class="empty-cell">Loading...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+
+        <footer class="app-footer">
+            <span>© 2026 BankCore Banking System</span>
+            <span>Secure Customer Banking Portal</span>
+        </footer>
+
+    </main>
+
+</div>
+
+<div class="toast-region" id="toast-region"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/api.js"></script>
+<script src="/js/customer-portal.js"></script>
+
+</body>
+</html>

@@ -8,8 +8,8 @@
 
             <div class="panel-heading">
                 <div>
-                    <h3>Account Directory</h3>
-                    <p>View account numbers, balances and statuses.</p>
+                    <h3>Account Directory & Approval Queue</h3>
+                    <p>Approve pending customer requests, manage account statuses, and view balances.</p>
                 </div>
 
                 <button class="btn btn-soft" id="load-accounts">
@@ -27,12 +27,13 @@
                             <th>CUSTOMER</th>
                             <th>BALANCE</th>
                             <th>STATUS</th>
+                            <th>ACTIONS</th>
                         </tr>
                     </thead>
 
                     <tbody id="account-rows">
                         <tr>
-                            <td colspan="5" class="empty-cell">Loading...</td>
+                            <td colspan="6" class="empty-cell">Loading...</td>
                         </tr>
                     </tbody>
 
@@ -59,12 +60,14 @@
                                required>
                     </div>
 
-                </div>
+                    <div class="form-field">
+                        <label>Account Number (Optional)</label>
+                        <input class="form-control"
+                               name="accountNumber"
+                               placeholder="Auto-generated if left blank">
+                    </div>
 
-                <p class="form-hint">
-                    The account number is generated automatically by the bank.
-                    New accounts start with a zero balance.
-                </p>
+                </div>
 
                 <div class="form-actions">
 
@@ -86,6 +89,35 @@
     `;
 
 
+    function renderActions(account) {
+        if (account.status === "PENDING_APPROVAL") {
+            return `
+                <button class="btn btn-sm btn-success me-1" data-action="approve" data-id="${account.accountId}">
+                    Approve
+                </button>
+                <button class="btn btn-sm btn-outline-danger" data-action="reject" data-id="${account.accountId}">
+                    Reject
+                </button>
+            `;
+        }
+        if (account.status === "ACTIVE") {
+            return `
+                <button class="btn btn-sm btn-outline-warning" data-action="freeze" data-id="${account.accountId}">
+                    Freeze
+                </button>
+            `;
+        }
+        if (account.status === "FROZEN" || account.status === "INACTIVE") {
+            return `
+                <button class="btn btn-sm btn-outline-success" data-action="activate" data-id="${account.accountId}">
+                    Activate
+                </button>
+            `;
+        }
+        return `<span class="text-muted small">—</span>`;
+    }
+
+
     async function loadAccounts() {
 
         const tbody = document.getElementById("account-rows");
@@ -103,14 +135,15 @@
                     <td>${BankCore.esc(account.accountId)}</td>
                     <td>${BankCore.esc(account.accountNumber)}</td>
                     <td>${BankCore.esc(
-                        account.customer?.name ?? account.customerId
+                        account.customerName ?? account.customer?.name ?? account.customerId
                     )}</td>
                     <td>${BankCore.money(account.balance)}</td>
                     <td>${BankCore.status(account.status)}</td>
+                    <td>${renderActions(account)}</td>
                 </tr>
             `).join("") ||
             `<tr>
-                <td colspan="5" class="empty-cell">
+                <td colspan="6" class="empty-cell">
                     No accounts found.
                 </td>
             </tr>`;
@@ -119,13 +152,43 @@
 
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="5" class="empty-cell">
+                    <td colspan="6" class="empty-cell">
                         ${BankCore.esc(error.message)}
                     </td>
                 </tr>
             `;
         }
     }
+
+
+    document.getElementById("account-rows").addEventListener("click", async event => {
+        const btn = event.target.closest("[data-action]");
+        if (!btn) return;
+
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+
+        btn.disabled = true;
+        try {
+            if (action === "approve") {
+                await Api.post(`${API_CONFIG.endpoints.accounts}/${id}/approve`, {});
+                BankCore.toast("Account approved and activated.");
+            } else if (action === "reject") {
+                await Api.post(`${API_CONFIG.endpoints.accounts}/${id}/reject`, {});
+                BankCore.toast("Account request rejected.");
+            } else if (action === "freeze") {
+                await Api.post(`${API_CONFIG.endpoints.accounts}/${id}/status`, { status: "FROZEN" });
+                BankCore.toast("Account frozen.");
+            } else if (action === "activate") {
+                await Api.post(`${API_CONFIG.endpoints.accounts}/${id}/status`, { status: "ACTIVE" });
+                BankCore.toast("Account activated.");
+            }
+            loadAccounts();
+        } catch (error) {
+            BankCore.toast(error.message);
+            btn.disabled = false;
+        }
+    });
 
 
     document.getElementById("load-accounts").onclick =
@@ -147,6 +210,9 @@
             );
 
             data.customerId = Number(data.customerId);
+            if (!data.accountNumber || !data.accountNumber.trim()) {
+                delete data.accountNumber;
+            }
 
             try {
 

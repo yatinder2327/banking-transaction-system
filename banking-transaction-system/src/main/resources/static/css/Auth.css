@@ -1,0 +1,175 @@
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: "Segoe UI", Arial, sans-serif;
+    background: #f3f6fb;
+    color: #17243a;
+}
+
+.auth-container {
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+
+.auth-brand {
+    background: linear-gradient(145deg, #102344, #183e6b);
+    color: white;
+    padding: 65px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.brand-logo {
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: 3px;
+}
+
+.auth-brand h1 {
+    font-size: clamp(35px, 4vw, 55px);
+    font-weight: 750;
+    max-width: 480px;
+    line-height: 1.15;
+}
+
+.auth-brand p {
+    color: #c5d3e7;
+    font-size: 17px;
+    line-height: 1.8;
+    max-width: 440px;
+    margin-top: 20px;
+}
+
+.brand-footer {
+    font-size: 13px;
+    color: #bdcce0;
+}
+
+.auth-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 35px;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: white;
+    padding: 42px;
+    border-radius: 16px;
+    box-shadow: 0 15px 50px rgba(20, 40, 70, 0.08);
+}
+
+.small-heading {
+    color: #2563a9;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 2px;
+    margin-bottom: 12px;
+}
+
+.auth-card h2 {
+    font-size: 28px;
+    font-weight: 750;
+    margin-bottom: 8px;
+}
+
+.auth-card .form-label {
+    font-weight: 600;
+    font-size: 14px;
+}
+
+.auth-card .form-control {
+    min-height: 48px;
+    border-radius: 8px;
+    border-color: #dce3ec;
+    padding: 10px 13px;
+}
+
+.auth-card .form-control:focus {
+    border-color: #3978bc;
+    box-shadow: 0 0 0 3px rgba(57, 120, 188, 0.12);
+}
+
+.password-field {
+    position: relative;
+}
+
+.password-field .form-control {
+    padding-right: 44px;
+}
+
+.password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 10px;
+    transform: translateY(-50%);
+    border: none;
+    background: transparent;
+    color: #64748b;
+    padding: 6px;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.password-toggle:hover {
+    color: #17243a;
+}
+
+.auth-card .btn-primary {
+    min-height: 49px;
+    border: none;
+    border-radius: 8px;
+    background: #173d6c;
+    font-weight: 700;
+}
+
+.auth-card .btn-primary:hover {
+    background: #24578e;
+}
+
+.auth-card a {
+    color: #245d9b;
+    text-decoration: none;
+    font-weight: 650;
+}
+
+.auth-card a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 768px) {
+
+    .auth-container {
+        grid-template-columns: 1fr;
+    }
+
+    .auth-brand {
+        padding: 30px;
+        min-height: 230px;
+        gap: 35px;
+    }
+
+    .auth-brand h1 {
+        font-size: 30px;
+    }
+
+    .auth-brand p {
+        font-size: 14px;
+    }
+
+    .auth-content {
+        padding: 25px 16px;
+    }
+
+    .auth-card {
+        padding: 28px 22px;
+    }
+}

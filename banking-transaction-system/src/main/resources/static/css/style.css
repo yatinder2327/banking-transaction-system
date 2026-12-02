@@ -1,3 +1,4 @@
+
 :root {
     --navy: #101b36;
     --blue: #315be8;
@@ -43,6 +44,7 @@ button {
     padding: 24px 16px;
     display: flex;
     flex-direction: column;
+    overflow-y: auto;
     z-index: 1000;
 }
 
@@ -124,6 +126,8 @@ button {
 
 .main-content {
     margin-left: 250px;
+    width: calc(100% - 250px);
+    min-width: 0;
     min-height: 100vh;
 }
 
@@ -180,9 +184,96 @@ button {
 }
 
 .user-profile {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 9px;
+    padding: 5px 8px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.15s ease;
+}
+
+.user-profile:hover,
+.user-profile.open {
+    background: #f4f6fb;
+}
+
+.user-caret {
+    font-size: 10px;
+    color: var(--muted);
+    margin-left: 2px;
+}
+
+.user-menu-dropdown {
+    display: none;
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    min-width: 210px;
+    background: #ffffff;
+    border: 1px solid #e6eaf2;
+    border-radius: 12px;
+    box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
+    padding: 8px;
+    z-index: 1050;
+}
+
+.user-menu-dropdown::before {
+    content: "";
+    position: absolute;
+    top: -10px;
+    left: 0;
+    right: 0;
+    height: 10px;
+}
+
+.user-profile:hover .user-menu-dropdown,
+.user-profile:focus-within .user-menu-dropdown,
+.user-profile.open .user-menu-dropdown {
+    display: block;
+}
+
+.user-menu-header {
+    padding: 8px 10px;
+    border-bottom: 1px solid #eef1f7;
+    margin-bottom: 6px;
+}
+
+.user-menu-header strong {
+    display: block;
+    font-size: 12px;
+    color: #0f172a;
+}
+
+.user-menu-header small {
+    display: block;
+    font-size: 11px;
+    color: var(--muted);
+    word-break: break-all;
+}
+
+.user-menu-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border: none;
+    background: transparent;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+
+.user-menu-item.danger {
+    color: #dc2626;
+}
+
+.user-menu-item.danger:hover {
+    background: #fef2f2;
 }
 
 .avatar {
@@ -477,6 +568,24 @@ button {
 .status-pill.pending {
     background: #eef2ff;
     color: #315be8;
+}
+
+/* SUBTLE TRANSACTION ROW HIGHLIGHTS */
+
+.table tbody tr.tx-row-success td {
+    background-color: rgba(22, 131, 94, 0.06);
+}
+
+.table tbody tr.tx-row-failed td {
+    background-color: rgba(200, 70, 85, 0.07);
+}
+
+.table tbody tr.tx-row-rejected td {
+    background-color: rgba(217, 119, 6, 0.07);
+}
+
+.table tbody tr.tx-row-pending td {
+    background-color: rgba(49, 91, 232, 0.05);
 }
 
 /* BUTTONS */
