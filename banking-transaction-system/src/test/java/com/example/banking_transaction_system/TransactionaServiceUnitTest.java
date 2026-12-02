@@ -18,7 +18,6 @@ import com.example.banking_transaction_system.dto.TransactionResponse;
 import com.example.banking_transaction_system.dto.TransferRequest;
 import com.example.banking_transaction_system.dto.TransferResponse;
 import com.example.banking_transaction_system.entity.Account;
-import com.example.banking_transaction_system.entity.BankTransaction;
 import com.example.banking_transaction_system.entity.Customer;
 import com.example.banking_transaction_system.enums.AccountStatus;
 import com.example.banking_transaction_system.enums.TransactionStatus;

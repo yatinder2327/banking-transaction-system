@@ -1,0 +1,13 @@
+# Copy this file to "local.properties" (same folder) and fill in your values.
+# local.properties is gitignored, so your passwords never get committed.
+
+# MySQL
+DB_USERNAME=root
+DB_PASSWORD=
+
+# First admin account. Needed only on the first run: once the admin exists
+# in the database, these can be left empty.
+BANK_ADMIN_NAME=
+BANK_ADMIN_EMAIL=
+# At least 12 characters
+BANK_ADMIN_PASSWORD=

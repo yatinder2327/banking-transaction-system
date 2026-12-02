@@ -1,6 +1,20 @@
 
 (() => {
 
+    // Generates a transaction ID once per form, e.g. DEP-20261203-AB12CD34.
+    // The same ID is reused on retries so backend idempotency can block
+    // duplicate submissions; a new one is issued only after the server
+    // has recorded the request.
+    function generateTxnId(prefix) {
+        // Local date (not UTC), so IDs created after midnight IST show today's date.
+        const d = new Date();
+        const date = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+        const rand = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+        return `${prefix}-${date}-${rand}`;
+    }
+
+    const TXN_PREFIX = { deposit: "DEP", withdrawal: "WDL", transfer: "TRF" };
+
     const transactionForms = {
 
         deposit: {
@@ -65,6 +79,9 @@
                                     ${field === "amount"
                                         ? 'type="number" min="0.01" step="0.01"'
                                         : ''}
+                                    ${field === "transactionId"
+                                        ? `readonly value="${generateTxnId(TXN_PREFIX[key])}"`
+                                        : ''}
                                     required
                                 >
 
@@ -75,9 +92,9 @@
                     </div>
 
                     <p class="form-hint">
-                        Use a unique transaction ID for every new request.
-                        Duplicate transaction requests must be handled by
-                        backend idempotency validation.
+                        The transaction ID is generated automatically.
+                        Retrying the same request is safe: a repeated ID
+                        is rejected by backend idempotency validation.
                     </p>
 
                     <div class="form-actions">
@@ -100,7 +117,16 @@
         `;
 
 
-        document.getElementById(`${key}-form`).addEventListener(
+        const formEl = document.getElementById(`${key}-form`);
+
+        // "Clear" empties every field, so issue a fresh ID afterwards.
+        formEl.addEventListener("reset", () => {
+            setTimeout(() => {
+                formEl.elements.transactionId.value = generateTxnId(TXN_PREFIX[key]);
+            });
+        });
+
+        formEl.addEventListener(
             "submit",
             async event => {
 
@@ -135,6 +161,11 @@
                     BankCore.toast(
                         config.title + " request processed."
                     );
+
+                    // The server recorded this ID (success or rejection),
+                    // so the next request needs a new one. On errors the
+                    // ID is kept, so a retry stays idempotent.
+                    form.reset();
 
                 } catch (error) {
 
@@ -179,6 +210,8 @@
                         <tr>
                             <th>TRANSACTION ID</th>
                             <th>TYPE</th>
+                            <th>FROM ACCOUNT</th>
+                            <th>TO ACCOUNT</th>
                             <th>AMOUNT</th>
                             <th>STATUS</th>
                             <th>CREATED AT</th>
@@ -187,7 +220,7 @@
 
                     <tbody id="transaction-rows">
                         <tr>
-                            <td colspan="5" class="empty-cell">Loading...</td>
+                            <td colspan="7" class="empty-cell">Loading...</td>
                         </tr>
                     </tbody>
 
@@ -198,6 +231,13 @@
         </div>
     `;
 
+
+    // "ACC1001 (#27)" for an account, "—" when the side is not used
+    // (no source for a deposit, no destination for a withdrawal).
+    function accountLabel(number, id) {
+        if (id == null) return "—";
+        return `${BankCore.esc(number || "")} <small>(#${BankCore.esc(id)})</small>`;
+    }
 
     async function loadTransactions() {
 
@@ -217,13 +257,15 @@
                 <tr class="${rowClass}">
                     <td>${BankCore.esc(transaction.transactionId)}</td>
                     <td>${BankCore.esc(transaction.type)}</td>
+                    <td>${accountLabel(transaction.sourceAccountNumber, transaction.sourceAccountId)}</td>
+                    <td>${accountLabel(transaction.destinationAccountNumber, transaction.destinationAccountId)}</td>
                     <td>${BankCore.money(transaction.amount)}</td>
                     <td>${BankCore.status(transaction.status)}</td>
                     <td>${BankCore.esc(transaction.createdAt)}</td>
                 </tr>`;
             }).join("") ||
             `<tr>
-                <td colspan="5" class="empty-cell">
+                <td colspan="7" class="empty-cell">
                     No transactions found.
                 </td>
             </tr>`;
@@ -232,7 +274,7 @@
 
             tbody.innerHTML = `
                 <tr>
-                    <td colspan="5" class="empty-cell">
+                    <td colspan="7" class="empty-cell">
                         ${BankCore.esc(error.message)}
                     </td>
                 </tr>

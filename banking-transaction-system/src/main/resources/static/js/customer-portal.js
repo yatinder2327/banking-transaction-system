@@ -239,6 +239,12 @@
         }
     }
 
+    // "ACC1001 (#27)" for an account, "—" when the side is not used.
+    function accountLabel(number, id) {
+        if (id == null) return "—";
+        return `${esc(number || "")} <small>(#${esc(id)})</small>`;
+    }
+
     function renderTransactionTable() {
         const fullBody = document.getElementById("my-tx-rows");
         const recentBody = document.getElementById("recent-tx-rows");
@@ -254,12 +260,14 @@
             <tr class="${rowClass}">
                 <td>${esc(tx.transactionId)}</td>
                 <td>${esc(tx.type)}</td>
+                <td>${accountLabel(tx.sourceAccountNumber, tx.sourceAccountId)}</td>
+                <td>${accountLabel(tx.destinationAccountNumber, tx.destinationAccountId)}</td>
                 <td>${money(tx.amount)}</td>
                 <td>${statusPill(tx.status)}</td>
                 <td>${esc(tx.createdAt)}</td>
             </tr>`;
         }).join("") || `
-            <tr><td colspan="5" class="empty-cell">No transactions recorded yet.</td></tr>
+            <tr><td colspan="7" class="empty-cell">No transactions recorded yet.</td></tr>
         `;
 
         fullBody.innerHTML = renderRows(filtered);
@@ -274,7 +282,7 @@
             document.getElementById("stat-success-tx").textContent = successCount;
             renderTransactionTable();
         } catch (err) {
-            const errRow = `<tr><td colspan="5" class="empty-cell">${esc(err.message)}</td></tr>`;
+            const errRow = `<tr><td colspan="7" class="empty-cell">${esc(err.message)}</td></tr>`;
             document.getElementById("my-tx-rows").innerHTML = errRow;
             document.getElementById("recent-tx-rows").innerHTML = errRow;
         }
@@ -296,8 +304,31 @@
         }
     });
 
-    function bindTxForm(formId, endpoint, resultId, label) {
-        document.getElementById(formId).addEventListener("submit", async event => {
+    // One transaction ID per form, reused on retries so a double-click or
+    // network retry cannot apply the same payment twice.
+    function generateTxnId(prefix) {
+        // Local date (not UTC), so IDs created after midnight IST show today's date.
+        const d = new Date();
+        const date = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
+        const rand = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
+        return `${prefix}-${date}-${rand}`;
+    }
+
+    function bindTxForm(formId, endpoint, resultId, label, prefix) {
+        const formEl = document.getElementById(formId);
+
+        const idInput = document.createElement("input");
+        idInput.type = "hidden";
+        idInput.name = "transactionId";
+        idInput.value = generateTxnId(prefix);
+        formEl.appendChild(idInput);
+
+        // A reset means a new request, so issue a fresh ID.
+        formEl.addEventListener("reset", () => {
+            setTimeout(() => { idInput.value = generateTxnId(prefix); });
+        });
+
+        formEl.addEventListener("submit", async event => {
             event.preventDefault();
             const form = event.target;
             const result = document.getElementById(resultId);
@@ -312,7 +343,13 @@
                 result.className = `result-message show ${isRejected ? "error" : "ok"}`;
                 result.textContent = res.message || `Status: ${res.status}`;
                 toast(isRejected ? `${label} rejected.` : `${label} successful.`);
-                if (!isRejected) form.reset();
+                if (!isRejected) {
+                    form.reset();
+                } else {
+                    // A rejected request is already stored under this ID,
+                    // so the next attempt needs a new one.
+                    idInput.value = generateTxnId(prefix);
+                }
                 await Promise.all([loadAccounts(), loadTransactions()]);
             } catch (err) {
                 result.className = `result-message show error`;
@@ -321,9 +358,9 @@
         });
     }
 
-    bindTxForm("cust-deposit-form", "/api/me/deposit", "cust-deposit-result", "Deposit");
-    bindTxForm("cust-withdraw-form", "/api/me/withdraw", "cust-withdraw-result", "Withdrawal");
-    bindTxForm("cust-transfer-form", "/api/me/transfer", "cust-transfer-result", "Transfer");
+    bindTxForm("cust-deposit-form", "/api/me/deposit", "cust-deposit-result", "Deposit", "DEP");
+    bindTxForm("cust-withdraw-form", "/api/me/withdraw", "cust-withdraw-result", "Withdrawal", "WDL");
+    bindTxForm("cust-transfer-form", "/api/me/transfer", "cust-transfer-result", "Transfer", "TRF");
 
     document.getElementById("refresh-accounts-btn").addEventListener("click", loadAccounts);
     document.getElementById("refresh-tx-btn").addEventListener("click", loadTransactions);
