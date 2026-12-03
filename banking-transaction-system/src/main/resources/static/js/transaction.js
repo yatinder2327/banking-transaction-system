@@ -1,25 +1,12 @@
 
 (() => {
 
-    // Generates a transaction ID once per form, e.g. DEP-20261203-AB12CD34.
-    // The same ID is reused on retries so backend idempotency can block
-    // duplicate submissions; a new one is issued only after the server
-    // has recorded the request.
-    function generateTxnId(prefix) {
-        // Local date (not UTC), so IDs created after midnight IST show today's date.
-        const d = new Date();
-        const date = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`;
-        const rand = crypto.randomUUID().replace(/-/g, "").slice(0, 8).toUpperCase();
-        return `${prefix}-${date}-${rand}`;
-    }
-
-    const TXN_PREFIX = { deposit: "DEP", withdrawal: "WDL", transfer: "TRF" };
-
     const transactionForms = {
 
         deposit: {
             container: "deposit-content",
             title: "Deposit",
+            prefix: "DEP",
             endpoint: API_CONFIG.endpoints.deposit,
             fields: ["accountId", "amount", "transactionId"]
         },
@@ -27,6 +14,7 @@
         withdrawal: {
             container: "withdrawal-content",
             title: "Withdrawal",
+            prefix: "WDR",
             endpoint: API_CONFIG.endpoints.withdrawal,
             fields: ["accountId", "amount", "transactionId"]
         },
@@ -34,6 +22,7 @@
         transfer: {
             container: "transfer-content",
             title: "Fund Transfer",
+            prefix: "TRF",
             endpoint: API_CONFIG.endpoints.transfer,
             fields: [
                 "sourceAccountId",
@@ -45,6 +34,66 @@
 
     };
 
+    function generateTxId(prefix) {
+        const rand = (crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 14))
+            .replace(/-/g, "")
+            .slice(0, 12)
+            .toUpperCase();
+        return `${prefix}-${rand}`;
+    }
+
+
+    const ACCOUNT_FIELDS = ["accountId", "sourceAccountId", "destinationAccountId"];
+
+    const ACCOUNT_DATALIST_ID = "tx-account-options";
+    let cachedAccounts = [];
+
+    // Shared <datalist> used by every account input: the user can pick from
+    // the dropdown or type an account ID, account number or customer name.
+    function ensureAccountDatalist() {
+        let list = document.getElementById(ACCOUNT_DATALIST_ID);
+        if (!list) {
+            list = document.createElement("datalist");
+            list.id = ACCOUNT_DATALIST_ID;
+            document.body.appendChild(list);
+        }
+        return list;
+    }
+
+    function accountOption(acc) {
+        const value = `${acc.accountId} - ${acc.accountNumber} - ${acc.customerName || "Unknown"}`;
+        const label = `${BankCore.money(acc.balance)}, ${acc.status}`;
+        return `<option value="${BankCore.esc(value)}" label="${BankCore.esc(label)}"></option>`;
+    }
+
+    async function loadAccountOptions() {
+        const list = ensureAccountDatalist();
+        try {
+            cachedAccounts = BankCore.rows(await Api.get(API_CONFIG.endpoints.accounts));
+            list.innerHTML = cachedAccounts.map(accountOption).join("");
+        } catch (error) {
+            cachedAccounts = [];
+            list.innerHTML = "";
+        }
+    }
+
+    // Turn whatever is in an account input into a numeric account ID.
+    // Accepts a picked option ("12 - ACC... - Name"), a bare ID, or an account number.
+    // An unknown numeric ID is still sent, so the backend's AccountNotFound path can be tested.
+    function resolveAccountId(raw) {
+        const text = String(raw || "").trim();
+        if (!text) return null;
+
+        const byNumber = cachedAccounts.find(
+            a => String(a.accountNumber).toLowerCase() === text.toLowerCase()
+        );
+        if (byNumber) return Number(byNumber.accountId);
+
+        const leadingId = text.match(/^#?(\d+)(\s|$)/);
+        if (leadingId) return Number(leadingId[1]);
+
+        return null;
+    }
 
     Object.entries(transactionForms).forEach(([key, config]) => {
 
@@ -73,17 +122,19 @@
                                     ${field.replace(/([A-Z])/g, " $1")}
                                 </label>
 
-                                <input
+                                ${ACCOUNT_FIELDS.includes(field)
+                                    ? `<input class="form-control account-input" name="${field}"
+                                           list="${ACCOUNT_DATALIST_ID}" autocomplete="off" required
+                                           placeholder="Select or type account ID / number / name">`
+                                    : `<input
                                     class="form-control"
                                     name="${field}"
                                     ${field === "amount"
-                                        ? 'type="number" min="0.01" step="0.01"'
-                                        : ''}
-                                    ${field === "transactionId"
-                                        ? `readonly value="${generateTxnId(TXN_PREFIX[key])}"`
-                                        : ''}
-                                    required
-                                >
+                                        ? 'type="number" min="0.01" step="0.01" required'
+                                        : (field === "transactionId"
+                                            ? `value="${generateTxId(config.prefix)}" placeholder="Auto-generated if left blank"`
+                                            : 'required')}
+                                >`}
 
                             </div>
 
@@ -92,9 +143,8 @@
                     </div>
 
                     <p class="form-hint">
-                        The transaction ID is generated automatically.
-                        Retrying the same request is safe: a repeated ID
-                        is rejected by backend idempotency validation.
+                        A unique transaction ID is auto-generated for every new request.
+                        You may also enter an existing ID to test backend idempotency.
                     </p>
 
                     <div class="form-actions">
@@ -117,16 +167,7 @@
         `;
 
 
-        const formEl = document.getElementById(`${key}-form`);
-
-        // "Clear" empties every field, so issue a fresh ID afterwards.
-        formEl.addEventListener("reset", () => {
-            setTimeout(() => {
-                formEl.elements.transactionId.value = generateTxnId(TXN_PREFIX[key]);
-            });
-        });
-
-        formEl.addEventListener(
+        document.getElementById(`${key}-form`).addEventListener(
             "submit",
             async event => {
 
@@ -146,6 +187,18 @@
                     data.amount = Number(data.amount);
                 }
 
+                for (const field of ACCOUNT_FIELDS) {
+                    if (!(field in data)) continue;
+                    const id = resolveAccountId(data[field]);
+                    if (id == null) {
+                        result.className = "result-message show error";
+                        result.textContent =
+                            `"${data[field]}" is not a valid account. Pick one from the list or type an account ID / number.`;
+                        return;
+                    }
+                    data[field] = id;
+                }
+
                 try {
 
                     const response = await Api.post(
@@ -162,10 +215,12 @@
                         config.title + " request processed."
                     );
 
-                    // The server recorded this ID (success or rejection),
-                    // so the next request needs a new one. On errors the
-                    // ID is kept, so a retry stays idempotent.
-                    form.reset();
+                    const txInput = form.querySelector('[name="transactionId"]');
+                    if (txInput) {
+                        txInput.value = generateTxId(config.prefix);
+                    }
+
+                    loadAccountOptions(); // refresh balances shown in the dropdowns
 
                 } catch (error) {
 
@@ -177,6 +232,15 @@
             }
         );
 
+    });
+
+
+    loadAccountOptions();
+
+    window.addEventListener("bankcore:pagechange", event => {
+        if (["deposit", "withdrawal", "transfer"].includes(event.detail.page)) {
+            loadAccountOptions();
+        }
     });
 
 
@@ -232,12 +296,11 @@
     `;
 
 
-    // "ACC1001 (#27)" for an account, "—" when the side is not used
-    // (no source for a deposit, no destination for a withdrawal).
     function accountLabel(number, id) {
         if (id == null) return "—";
-        return `${BankCore.esc(number || "")} <small>(#${BankCore.esc(id)})</small>`;
+        return `<code>${BankCore.esc(number || "")}</code> <small>(#${BankCore.esc(id)})</small>`;
     }
+
 
     async function loadTransactions() {
 

@@ -9,8 +9,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -33,22 +37,27 @@ import com.example.banking_transaction_system.service.TransactionService;
 @RequestMapping("/api/performance")
 public class PerformanceController {
 
-    public static final String BENCHMARK_CUSTOMER_EMAIL = "benchmark@bankcore.internal";
-    public static final String BENCHMARK_ACCOUNT_NUMBER = "BENCHMARK0000001";
+    private static final Logger log = LoggerFactory.getLogger(PerformanceController.class);
 
     private final AccountRepository accountRepository;
     private final CustomerRepository customerRepository;
     private final TransactionService transactionService;
+    private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
     private final Map<String, BenchmarkJob> jobs = new ConcurrentHashMap<>();
 
     public PerformanceController(
             AccountRepository accountRepository,
             CustomerRepository customerRepository,
-            TransactionService transactionService) {
+            TransactionService transactionService,
+            JdbcTemplate jdbcTemplate,
+            TransactionTemplate transactionTemplate) {
 
         this.accountRepository = accountRepository;
         this.customerRepository = customerRepository;
         this.transactionService = transactionService;
+        this.jdbcTemplate = jdbcTemplate;
+        this.transactionTemplate = transactionTemplate;
     }
 
     public record BenchmarkRequest(int transactionCount, int workerCount) {}
@@ -68,6 +77,7 @@ public class PerformanceController {
     public record BenchmarkStatusResponse(
         String jobId,
         String status,
+        int workerCount,
         int totalTransactions,
         int completedTransactions,
         int successfulTransactions,
@@ -80,6 +90,7 @@ public class PerformanceController {
 
     private static final class BenchmarkJob {
         final String jobId;
+        final int workerCount;
         final int totalTransactions;
         final long startNanos = System.nanoTime();
         final AtomicInteger completed = new AtomicInteger();
@@ -90,8 +101,9 @@ public class PerformanceController {
         volatile double tps = 0.0;
         volatile String errorMessage = null;
 
-        BenchmarkJob(String jobId, int totalTransactions) {
+        BenchmarkJob(String jobId, int workerCount, int totalTransactions) {
             this.jobId = jobId;
+            this.workerCount = workerCount;
             this.totalTransactions = totalTransactions;
         }
 
@@ -108,6 +120,7 @@ public class PerformanceController {
             return new BenchmarkStatusResponse(
                 jobId,
                 status,
+                workerCount,
                 totalTransactions,
                 comp,
                 success.get(),
@@ -126,13 +139,12 @@ public class PerformanceController {
 
         int count = Math.max(1, Math.min(request.transactionCount(), 100_000));
         int workers = Math.max(1, Math.min(request.workerCount(), 32));
-        Long benchmarkAccountId = ensureBenchmarkAccount().getAccountId();
-
         String jobId = UUID.randomUUID().toString().substring(0, 8);
-        BenchmarkJob job = new BenchmarkJob(jobId, count);
+
+        BenchmarkJob job = new BenchmarkJob(jobId, workers, count);
         jobs.put(jobId, job);
 
-        Thread runner = new Thread(() -> executeJob(job, benchmarkAccountId, count, workers), "bench-coord-" + jobId);
+        Thread runner = new Thread(() -> executeJob(job, count, workers), "bench-coord-" + jobId);
         runner.setDaemon(true);
         runner.start();
 
@@ -150,14 +162,14 @@ public class PerformanceController {
 
     @PostMapping("/run")
     public ResponseEntity<BenchmarkResponse> runBenchmark(
-            @RequestBody BenchmarkRequest request) throws InterruptedException {
+            @RequestBody BenchmarkRequest request) {
 
         int count = Math.max(1, Math.min(request.transactionCount(), 100_000));
         int workers = Math.max(1, Math.min(request.workerCount(), 32));
-        Long benchmarkAccountId = ensureBenchmarkAccount().getAccountId();
+        String jobId = UUID.randomUUID().toString().substring(0, 8);
 
-        BenchmarkJob job = new BenchmarkJob("sync", count);
-        executeJob(job, benchmarkAccountId, count, workers);
+        BenchmarkJob job = new BenchmarkJob(jobId, workers, count);
+        executeJob(job, count, workers);
 
         return ResponseEntity.ok(new BenchmarkResponse(
             job.totalTimeMs,
@@ -167,10 +179,15 @@ public class PerformanceController {
         ));
     }
 
-    private void executeJob(BenchmarkJob job, Long targetAccountId, int count, int workers) {
+    private void executeJob(BenchmarkJob job, int count, int workers) {
+        String tag = job.jobId.toUpperCase();
+        String demoEmail = "bench-" + tag.toLowerCase() + "@bankcore.internal";
+        String demoAccNumber = "DEMO" + tag;
+        String runPrefix = "PERF-" + tag + "-";
+
+        Long demoAccountId = createEphemeralDemoAccount(demoEmail, demoAccNumber).getAccountId();
         ExecutorService pool = Executors.newFixedThreadPool(workers);
         CountDownLatch latch = new CountDownLatch(count);
-        String runPrefix = "PERF-" + UUID.randomUUID().toString().substring(0, 8) + "-";
 
         try {
             for (int i = 0; i < count; i++) {
@@ -178,7 +195,7 @@ public class PerformanceController {
                 pool.submit(() -> {
                     try {
                         TransactionRequest txReq = new TransactionRequest(
-                            targetAccountId,
+                            demoAccountId,
                             BigDecimal.ONE,
                             runPrefix + idx
                         );
@@ -200,9 +217,12 @@ public class PerformanceController {
             latch.await();
             job.totalTimeMs = Math.max(1L, (System.nanoTime() - job.startNanos) / 1_000_000L);
             job.tps = Math.round((count * 1000.0 / job.totalTimeMs) * 100.0) / 100.0;
+
+            cleanupEphemeralRun(runPrefix, demoAccNumber, demoEmail);
             job.status = "COMPLETED";
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
+            cleanupEphemeralRun(runPrefix, demoAccNumber, demoEmail);
             job.errorMessage = "Benchmark interrupted";
             job.status = "FAILED";
         } finally {
@@ -210,24 +230,55 @@ public class PerformanceController {
         }
     }
 
-    private synchronized Account ensureBenchmarkAccount() {
-        return accountRepository.findByAccountNumber(BENCHMARK_ACCOUNT_NUMBER)
-            .orElseGet(() -> {
-                Customer sysCustomer = customerRepository.findByEmail(BENCHMARK_CUSTOMER_EMAIL)
-                    .orElseGet(() -> {
-                        Customer c = new Customer();
-                        c.setName("System Benchmark");
-                        c.setEmail(BENCHMARK_CUSTOMER_EMAIL);
-                        c.setPhone("0000000000");
-                        return customerRepository.save(c);
-                    });
+    private Account createEphemeralDemoAccount(String email, String accountNumber) {
+        return transactionTemplate.execute(status -> {
+            Customer c = new Customer();
+            c.setName("Benchmark Demo");
+            c.setEmail(email);
+            c.setPhone("00" + String.format("%08d", Math.abs(email.hashCode()) % 100_000_000));
+            c = customerRepository.save(c);
 
-                Account acc = new Account();
-                acc.setCustomer(sysCustomer);
-                acc.setAccountNumber(BENCHMARK_ACCOUNT_NUMBER);
-                acc.setBalance(BigDecimal.ZERO);
-                acc.setStatus(AccountStatus.ACTIVE);
-                return accountRepository.save(acc);
+            Account acc = new Account();
+            acc.setCustomer(c);
+            acc.setAccountNumber(accountNumber);
+            acc.setBalance(BigDecimal.ZERO);
+            acc.setStatus(AccountStatus.ACTIVE);
+            return accountRepository.save(acc);
+        });
+    }
+
+    private void cleanupEphemeralRun(String runPrefix, String accountNumber, String email) {
+        try {
+            transactionTemplate.executeWithoutResult(status -> {
+                String pattern = runPrefix + "%";
+                jdbcTemplate.update(
+                    "DELETE ta FROM transaction_audit ta " +
+                    "JOIN transactions t ON ta.transaction_id = t.id " +
+                    "WHERE t.transaction_id LIKE ?",
+                    pattern
+                );
+                jdbcTemplate.update(
+                    "DELETE ft FROM failed_transaction ft " +
+                    "JOIN transactions t ON ft.transaction_id = t.id " +
+                    "WHERE t.transaction_id LIKE ?",
+                    pattern
+                );
+                jdbcTemplate.update(
+                    "DELETE FROM transactions WHERE transaction_id LIKE ?",
+                    pattern
+                );
+                jdbcTemplate.update(
+                    "DELETE FROM account WHERE account_number = ?",
+                    accountNumber
+                );
+                jdbcTemplate.update(
+                    "DELETE FROM customer WHERE email = ?",
+                    email
+                );
             });
+            log.info("Cleaned up ephemeral benchmark data for prefix={}", runPrefix);
+        } catch (Exception ex) {
+            log.warn("Failed to clean up ephemeral benchmark data for prefix={}: {}", runPrefix, ex.getMessage());
+        }
     }
 }

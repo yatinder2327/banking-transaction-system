@@ -2,6 +2,7 @@ package com.example.banking_transaction_system.service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,14 +54,15 @@ public class TransactionService {
     @Transactional
     public TransactionResponse deposit(TransactionRequest request) {
         long startNanos = System.nanoTime();
-        validateAmount(request.amount(), request.transactionId(), "DEPOSIT");
-        validateDuplicateTransaction(request.transactionId(), "DEPOSIT");
+        String txId = resolveTransactionId(request.transactionId(), "DEP");
+        validateAmount(request.amount(), txId, "DEPOSIT");
+        validateDuplicateTransaction(txId, "DEPOSIT");
 
-        Account account = getLockedAccount(request.accountId(), request.transactionId(), "DEPOSIT");
+        Account account = getLockedAccount(request.accountId(), txId, "DEPOSIT");
         log.debug("Acquired lock for DEPOSIT transactionId={} account={} thread={}",
-            request.transactionId(), maskAccount(account), Thread.currentThread().getName());
+            txId, maskAccount(account), Thread.currentThread().getName());
 
-        BankTransaction transaction = createTransaction(request, TransactionType.DEPOSIT);
+        BankTransaction transaction = createTransaction(txId, request.amount(), TransactionType.DEPOSIT);
         transaction.setDestinationAccount(account);
 
         if (account.getStatus() != AccountStatus.ACTIVE) {
@@ -85,14 +87,15 @@ public class TransactionService {
     @Transactional
     public TransactionResponse withdraw(TransactionRequest request) {
         long startNanos = System.nanoTime();
-        validateAmount(request.amount(), request.transactionId(), "WITHDRAWAL");
-        validateDuplicateTransaction(request.transactionId(), "WITHDRAWAL");
+        String txId = resolveTransactionId(request.transactionId(), "WDR");
+        validateAmount(request.amount(), txId, "WITHDRAWAL");
+        validateDuplicateTransaction(txId, "WITHDRAWAL");
 
-        Account account = getLockedAccount(request.accountId(), request.transactionId(), "WITHDRAWAL");
+        Account account = getLockedAccount(request.accountId(), txId, "WITHDRAWAL");
         log.debug("Acquired lock for WITHDRAWAL transactionId={} account={} thread={}",
-            request.transactionId(), maskAccount(account), Thread.currentThread().getName());
+            txId, maskAccount(account), Thread.currentThread().getName());
 
-        BankTransaction transaction = createTransaction(request, TransactionType.WITHDRAWAL);
+        BankTransaction transaction = createTransaction(txId, request.amount(), TransactionType.WITHDRAWAL);
         transaction.setSourceAccount(account);
 
         if (account.getStatus() != AccountStatus.ACTIVE) {
@@ -127,29 +130,30 @@ public class TransactionService {
     @Transactional
     public TransferResponse transfer(TransferRequest request) {
         long startNanos = System.nanoTime();
-        validateAmount(request.amount(), request.transactionId(), "TRANSFER");
-        validateDuplicateTransaction(request.transactionId(), "TRANSFER");
+        String txId = resolveTransactionId(request.transactionId(), "TRF");
+        validateAmount(request.amount(), txId, "TRANSFER");
+        validateDuplicateTransaction(txId, "TRANSFER");
 
         if (request.sourceAccountId().equals(request.destinationAccountId())) {
-            logStructured("WARN", request.transactionId(), "acctId=" + request.sourceAccountId(),
+            logStructured("WARN", txId, "acctId=" + request.sourceAccountId(),
                 "TRANSFER", "FAILED", elapsedMs(startNanos), "INVALID_TRANSACTION");
             throw new InvalidTransactionException("Source and destination accounts cannot be the same");
         }
 
         Long firstId = Math.min(request.sourceAccountId(), request.destinationAccountId());
         Long secondId = Math.max(request.sourceAccountId(), request.destinationAccountId());
-        Account firstAccount = getLockedAccount(firstId, request.transactionId(), "TRANSFER");
-        Account secondAccount = getLockedAccount(secondId, request.transactionId(), "TRANSFER");
+        Account firstAccount = getLockedAccount(firstId, txId, "TRANSFER");
+        Account secondAccount = getLockedAccount(secondId, txId, "TRANSFER");
 
         Account sourceAccount = request.sourceAccountId().equals(firstId) ? firstAccount : secondAccount;
         Account destinationAccount = request.destinationAccountId().equals(firstId) ? firstAccount : secondAccount;
         String acctPair = maskAccount(sourceAccount) + "->" + maskAccount(destinationAccount);
 
         log.debug("Acquired deterministic locks for TRANSFER transactionId={} accounts={} thread={}",
-            request.transactionId(), acctPair, Thread.currentThread().getName());
+            txId, acctPair, Thread.currentThread().getName());
 
         BankTransaction transaction = new BankTransaction();
-        transaction.setTransactionId(request.transactionId());
+        transaction.setTransactionId(txId);
         transaction.setType(TransactionType.TRANSFER);
         transaction.setAmount(request.amount());
         transaction.setSourceAccount(sourceAccount);
@@ -276,11 +280,18 @@ public class TransactionService {
         return account;
     }
 
-    private BankTransaction createTransaction(TransactionRequest request, TransactionType type) {
+    private String resolveTransactionId(String provided, String prefix) {
+        if (provided != null && !provided.isBlank()) {
+            return provided.trim();
+        }
+        return prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
+    }
+
+    private BankTransaction createTransaction(String transactionId, BigDecimal amount, TransactionType type) {
         BankTransaction transaction = new BankTransaction();
-        transaction.setTransactionId(request.transactionId());
+        transaction.setTransactionId(transactionId);
         transaction.setType(type);
-        transaction.setAmount(request.amount());
+        transaction.setAmount(amount);
         return transaction;
     }
 

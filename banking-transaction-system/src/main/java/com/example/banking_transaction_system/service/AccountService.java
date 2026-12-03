@@ -173,6 +173,7 @@ public class AccountService {
             account.getAccountId(),
             account.getCustomer().getCustomerId(),
             account.getCustomer().getName(),
+            account.getAccountNumber(),
             account.getBalance(),
             account.getStatus(),
             account.getCreatedAt()

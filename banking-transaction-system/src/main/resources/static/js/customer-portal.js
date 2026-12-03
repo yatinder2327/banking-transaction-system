@@ -58,7 +58,12 @@
             link.classList.toggle("active", link.dataset.page === page);
         });
 
-        document.getElementById("page-title").textContent = pageNames[page];
+        const title = document.getElementById("page-title");
+        title.textContent = pageNames[page];
+        // Restart the slide-in animation (see css/animations.css)
+        title.classList.remove("title-animate");
+        void title.offsetWidth;
+        title.classList.add("title-animate");
         document.getElementById("sidebar").classList.remove("open");
     }
 

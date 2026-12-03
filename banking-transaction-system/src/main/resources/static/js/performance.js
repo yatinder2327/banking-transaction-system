@@ -53,7 +53,7 @@
 
                 <p class="form-hint">
                     Run separate tests using 1, 5, 10 and 20 workers.
-                    All benchmark transactions run against an isolated system account so customer balances remain untouched.
+                    An ephemeral demo account is created for the run and automatically cleaned up afterward so only your benchmark results remain.
                 </p>
 
                 <div class="form-actions">
@@ -126,13 +126,43 @@
 
             <p class="data-note">
                 Results are displayed only when returned by the backend.
-                No estimated benchmark figures are generated.
+                No estimated benchmark figures are generated, and temporary ₹1 test records are purged after completion.
             </p>
 
+        </div>
+
+        <div class="panel mt-3">
+            <div class="panel-heading">
+                <div>
+                    <h3>Worker Comparison History</h3>
+                    <p>Compare 1, 5, 10, and 20 worker runs side-by-side.</p>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>WORKERS</th>
+                            <th>TRANSACTIONS</th>
+                            <th>TOTAL TIME</th>
+                            <th>SUCCESSFUL</th>
+                            <th>FAILED</th>
+                            <th>TPS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bench-history-rows">
+                        <tr>
+                            <td colspan="6" class="empty-cell">Run a benchmark above to record results here.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
     `;
 
     let activePollTimer = null;
+    const benchmarkHistory = [];
 
     function updateMetrics(statusData) {
         const pct = statusData.progressPercent ?? 0;
@@ -204,10 +234,22 @@
                             clearInterval(activePollTimer);
                             activePollTimer = null;
                             submitBtn.disabled = false;
-                            progressLabel.textContent = "Benchmark completed";
+                            progressLabel.textContent = "Benchmark completed (demo data cleaned up)";
                             bar.className = "progress-bar bg-success";
                             result.className = "result-message show ok";
-                            result.textContent = "Benchmark completed successfully.";
+                            result.textContent = "Benchmark completed and temporary ₹1 transactions cleaned up.";
+
+                            benchmarkHistory.unshift(statusData);
+                            document.getElementById("bench-history-rows").innerHTML = benchmarkHistory.map(row => `
+                                <tr>
+                                    <td><strong>${row.workerCount}</strong></td>
+                                    <td>${row.totalTransactions}</td>
+                                    <td>${row.totalTimeMs} ms</td>
+                                    <td>${row.successfulTransactions}</td>
+                                    <td>${row.failedTransactions}</td>
+                                    <td><strong>${row.tps}</strong></td>
+                                </tr>
+                            `).join("");
                         } else if (statusData.status === "FAILED") {
                             clearInterval(activePollTimer);
                             activePollTimer = null;

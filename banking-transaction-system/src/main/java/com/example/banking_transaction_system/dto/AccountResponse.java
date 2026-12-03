@@ -8,10 +8,10 @@ import com.example.banking_transaction_system.enums.AccountStatus;
 public record AccountResponse(
     Long accountId,
     Long customerId,
+    String customerName,
     String accountNumber,
     BigDecimal balance,
     AccountStatus status,
     LocalDateTime createdAt
 ) {
-    
 }
