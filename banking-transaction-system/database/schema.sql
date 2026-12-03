@@ -7,10 +7,27 @@ USE banking_transaction_db;
 
 CREATE TABLE IF NOT EXISTS customer (
     customer_id BIGINT AUTO_INCREMENT PRIMARY KEY,
-    name        VARCHAR(120) NOT NULL,
+    name        VARCHAR(100) NOT NULL,
     email       VARCHAR(150) NOT NULL UNIQUE,
-    phone       VARCHAR(20)  NOT NULL UNIQUE,
+    phone       VARCHAR(15)  NOT NULL UNIQUE,
     created_at  DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+
+-- Login accounts. ADMIN users have customer_id = NULL; each CUSTOMER user
+-- links to exactly one customer row (UNIQUE customer_id). Passwords are BCrypt hashes.
+CREATE TABLE IF NOT EXISTS app_user (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    full_name   VARCHAR(100) NOT NULL,
+    email       VARCHAR(150) NOT NULL,
+    password    VARCHAR(100) NOT NULL,
+    role        VARCHAR(20)  NOT NULL,
+    customer_id BIGINT       NULL,
+    enabled     BIT(1)       NOT NULL DEFAULT b'1',
+    created_at  DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    CONSTRAINT uk_app_user_email    UNIQUE (email),
+    CONSTRAINT uk_app_user_customer UNIQUE (customer_id),
+    CONSTRAINT fk_app_user_customer FOREIGN KEY (customer_id) REFERENCES customer (customer_id),
+    CONSTRAINT chk_app_user_role    CHECK (role IN ('ADMIN', 'CUSTOMER'))
 );
 
 CREATE TABLE IF NOT EXISTS account (
@@ -38,7 +55,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     CONSTRAINT fk_tx_destination_account FOREIGN KEY (destination_account_id) REFERENCES account (account_id),
     CONSTRAINT chk_tx_amount             CHECK (amount > 0.00),
     CONSTRAINT chk_tx_type               CHECK (type IN ('DEPOSIT', 'WITHDRAWAL', 'TRANSFER')),
-    CONSTRAINT chk_tx_status             CHECK (status IN ('PENDING', 'SUCCESS', 'FAILED', 'REJECTED'))
+    CONSTRAINT chk_tx_status             CHECK (status IN ('SUCCESS', 'FAILED', 'REJECTED'))
 );
 
 CREATE TABLE IF NOT EXISTS transaction_audit (
@@ -69,4 +86,6 @@ CREATE INDEX idx_tx_type_status_date ON transactions (type, status, created_at);
 CREATE INDEX idx_tx_source_account   ON transactions (source_account_id);
 CREATE INDEX idx_tx_dest_account     ON transactions (destination_account_id);
 CREATE INDEX idx_audit_tx_time       ON transaction_audit (transaction_id, event_timestamp);
+CREATE INDEX idx_audit_timestamp     ON transaction_audit (event_timestamp);
 CREATE INDEX idx_failed_category     ON failed_transaction (error_category);
+CREATE INDEX idx_failed_created_at   ON failed_transaction (created_at);

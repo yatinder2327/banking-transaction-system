@@ -206,13 +206,33 @@
                         data
                     );
 
-                    result.className = "result-message show ok";
+                    // The backend returns 200 with status REJECTED/FAILED for
+                    // business-rule failures (e.g. insufficient balance), so
+                    // the outcome must be read from the body, not the HTTP code.
+                    const isRejected =
+                        response &&
+                        (response.status === "REJECTED" || response.status === "FAILED");
 
-                    result.textContent =
-                        "Server response: " + JSON.stringify(response);
+                    result.className =
+                        "result-message show " + (isRejected ? "error" : "ok");
+
+                    const lines = [
+                        response.message || ("Status: " + response.status),
+                        "Transaction ID: " + response.transactionId
+                    ];
+                    if (response.updatedBalance != null) {
+                        lines.push("Balance: " + response.updatedBalance);
+                    }
+                    if (response.sourceBalance != null) {
+                        lines.push("Source balance: " + response.sourceBalance);
+                    }
+                    if (response.destinationBalance != null) {
+                        lines.push("Destination balance: " + response.destinationBalance);
+                    }
+                    result.textContent = lines.join(" | ");
 
                     BankCore.toast(
-                        config.title + " request processed."
+                        config.title + (isRejected ? " rejected." : " successful.")
                     );
 
                     const txInput = form.querySelector('[name="transactionId"]');

@@ -69,21 +69,23 @@ flowchart LR
     UI["Web UI<br/>(admin + customer)"] -->|JSON over HTTP| SEC
     Client["REST client<br/>(Postman / curl)"] -->|JSON over HTTP| SEC
     subgraph App["Spring Boot application"]
-        SEC["Spring Security<br/>session + CSRF + roles"] --> C["Controllers<br/>Transaction · Account · Customer<br/>Report · Performance · Audit"]
-        C --> POOL["Bounded ExecutorService<br/>1 / 5 / 10 / 20 workers"]
-        C --> S["TransactionService<br/>validation + business rules<br/>@Transactional"]
+        SEC["Spring Security<br/>session + CSRF + roles"] --> C["Controllers<br/>Auth · CustomerPortal (/api/me)<br/>Transaction · Account · Customer<br/>Audit · FailedTransaction · Report · Performance"]
+        C --> POOL["Bounded ExecutorService<br/>1–32 workers"]
+        C --> S["Services<br/>TransactionService (@Transactional, row locks)<br/>AccountService · CustomerService · AuthService"]
         POOL --> S
-        S --> R["Repositories<br/>Spring Data JPA / JdbcTemplate"]
+        S --> R["Repositories<br/>Spring Data JPA"]
+        C --> J["JdbcTemplate<br/>reports, benchmark cleanup"]
     end
     R -->|"JDBC<br/>SELECT … FOR UPDATE"| DB[("MySQL<br/>banking_transaction_db")]
+    J --> DB
 ```
 
-- **Controllers** accept JSON, validate it with Bean Validation (`@Valid`) and return DTOs, never entities.
+- **Controllers** accept JSON, validate it with Bean Validation (`@Valid`) and return DTOs, never entities. The admin endpoints and the customer portal call the same `TransactionService`, so every money movement follows the same rules.
 - **Services** hold the business rules and own the transaction boundary (`@Transactional`).
-- **Repositories** run the database calls. `AccountRepository.findByAccountIdForUpdate` takes a pessimistic write lock on the account row.
+- **Repositories** run the database calls. `AccountRepository.findByAccountIdForUpdate` takes a pessimistic write lock on the account row. Report SQL runs through `JdbcTemplate`.
 - **PerformanceController** submits generated transactions to a fixed-size thread pool and collects results through futures.
 
-The ER diagram is in the [design note](banking-transaction-system/docs/DESIGN_NOTE.md#2-entity-relationship-er-diagram).
+The detailed architecture diagram and the ER diagram are in the [design note](banking-transaction-system/docs/DESIGN_NOTE.md#1-system-architecture).
 
 ## Project structure
 
@@ -193,8 +195,8 @@ The application starts on **http://localhost:8888**. Log in with the admin email
 This follows the demo flow from the assignment briefing.
 
 1. **Setup:** follow [Getting started](#getting-started) and log in as admin.
-2. **Core operations:** under **Customers** and **Accounts**, create a customer and two accounts. Then use **Deposit**, **Withdrawal** and **Fund Transfer**. The account field lets you pick from a dropdown or type an account ID, account number or customer name. Results appear in **Transaction History**, **Audit Trail** and **Failed Transactions**.
-3. **Rejections:** withdraw more than the balance, or set an account to `INACTIVE` and deposit into it. Both are stored as `REJECTED` with a reason.
+2. **Core operations:** under **Customers** and **Accounts**, create a customer and two accounts. Then use **Deposit**, **Withdrawal** and **Fund Transfer**. The account field lets you pick from a list (searchable by account ID, account number or customer name) or type an account ID or account number. Results appear in **Transaction History**, **Audit Trail** and **Failed Transactions**.
+3. **Rejections:** withdraw more than the balance, freeze an account (**Accounts** → Freeze) and deposit into it, or transfer to the same account. Each is stored as `REJECTED` with a reason and shown in red on the form.
 4. **Duplicate test:** submit a request, then submit again with the same transaction ID. The second request is refused with `409 Conflict` and the balance does not change.
 5. **Concurrency test:** run the integration tests (see [Running the tests](#running-the-tests)).
 6. **Performance and SQL evidence:** use **Performance Testing** (50,000 transactions with 1, 5, 10 and 20 workers) and **SQL Reports**. Run `database/explain_analysis.sql` for query plans.
@@ -271,6 +273,7 @@ POST /api/transactions/withdraw
   "status": "SUCCESS",
   "accountId": 1,
   "updatedBalance": 3000.00,
+  "createdAt": "2026-12-04T10:15:30.123456",
   "message": "Withdrawal successful"
 }
 ```
@@ -278,12 +281,29 @@ POST /api/transactions/withdraw
 ```json
 POST /api/transactions/transfer
 {
-  "transactionId": "TXN100235",
+  "transactionId": "TRF100235",
   "sourceAccountId": 1,
   "destinationAccountId": 2,
   "amount": 12500.00
 }
 ```
+
+```json
+200 OK   (business rejection: HTTP 200, outcome in "status")
+{
+  "transactionId": "TRF100235",
+  "sourceAccountId": 1,
+  "destinationId": 2,
+  "amount": 12500.00,
+  "status": "REJECTED",
+  "sourceBalance": 3000.00,
+  "destinationBalance": 500.00,
+  "createdAt": "2026-12-04T10:16:02.654321",
+  "message": "Transfer rejected: Insufficient balance"
+}
+```
+
+Clients must read `status`, not only the HTTP code: a rejected request is a valid, recorded outcome and returns `200 OK`.
 
 `transactionId` is optional. If it is missing, the server generates one, but a server-generated ID is new on every call and gives no retry protection. Clients that may retry should send their own ID. The web UI generates one per form and issues a new one only after the server has recorded the request.
 
@@ -296,7 +316,27 @@ POST /api/transactions/transfer
 | `GET` | `/accounts/pending` | Accounts waiting for approval |
 | `POST` | `/accounts/{id}/approve`, `/accounts/{id}/reject`, `/accounts/{id}/status` | Approve, reject or change account status |
 | `GET` | `/audit` | Transaction audit trail |
+| `DELETE` | `/audit/benchmark` | Delete benchmark (`PERF-…`) transactions and their audit/failure rows |
 | `GET` | `/failed-transactions` | Failure details with category and reason |
+
+### Authentication
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/auth/csrf` | CSRF token (public) |
+| `POST` | `/auth/signup` | Customer self-registration (public) |
+| `POST` | `/auth/login` | Start a session (public) |
+| `GET` | `/auth/me` | Current user and role |
+| `POST` | `/auth/logout` | End the session |
+
+### Customer portal (`CUSTOMER` role)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| `GET` | `/me/accounts` | The logged-in customer's accounts |
+| `POST` | `/me/accounts/request` | Request a new account (starts `PENDING_APPROVAL`) |
+| `GET` | `/me/transactions` | The customer's own transaction history |
+| `POST` | `/me/deposit`, `/me/withdraw`, `/me/transfer` | Same rules as the admin endpoints; the account (for a transfer, the source) must belong to the customer |
 
 ### Reports
 
@@ -314,15 +354,17 @@ POST /api/transactions/transfer
 |---|---|---|
 | `POST` | `/performance/start` | Start a benchmark job (`transactionCount`, `workerCount`) and return its `jobId` |
 | `GET` | `/performance/status/{jobId}` | Progress and final metrics |
+| `POST` | `/performance/run` | Run a benchmark and wait for the result (blocking) |
 
 ### Outcomes and error responses
 
 | Situation | HTTP status | Stored as |
 |---|---|---|
 | Operation applied | `200 OK` | `SUCCESS` |
-| Account inactive | `200 OK` | `REJECTED` + `failed_transaction` row |
-| Insufficient balance | `200 OK` | `REJECTED` + `failed_transaction` row |
-| Missing or invalid field, amount ≤ 0, same-account transfer | `400 Bad Request` | logged, not stored |
+| Account not `ACTIVE` | `200 OK` | `REJECTED` + `failed_transaction` row (`ACCOUNT_INACTIVE`) |
+| Insufficient balance | `200 OK` | `REJECTED` + `failed_transaction` row (`INSUFFICIENT_BALANCE`) |
+| Transfer to the same account | `200 OK` | `REJECTED` + `failed_transaction` row (`INVALID_TRANSACTION`) |
+| Missing or invalid field, amount ≤ 0 | `400 Bad Request` | logged, not stored |
 | Account not found | `404 Not Found` | logged, not stored |
 | `transactionId` already used | `409 Conflict` | not stored again |
 
@@ -364,7 +406,7 @@ Levels: `INFO` for successful operations, `WARN` for business rejections (insuff
 
 ## Database and SQL
 
-Five normalised tables: `customer`, `account`, `transactions`, `transaction_audit` and `failed_transaction`, plus `app_user` for login. The DDL in [schema.sql](banking-transaction-system/database/schema.sql) defines primary keys, foreign keys, `CHECK` constraints (positive amount, non-negative balance, valid status and type) and `UNIQUE` constraints (transaction ID, account number, customer email and phone).
+Six normalised tables: `customer`, `account`, `transactions`, `transaction_audit` and `failed_transaction` for banking, plus `app_user` for login. The DDL in [schema.sql](banking-transaction-system/database/schema.sql) defines primary keys, foreign keys, `CHECK` constraints (positive amount, non-negative balance, valid status and type) and `UNIQUE` constraints (transaction ID, account number, customer email and phone).
 
 | File | Purpose |
 |---|---|
@@ -386,6 +428,6 @@ Index choices and their justification are in the [design note](banking-transacti
 
 ## Known limitations
 
-- Requests for an unknown account or with an invalid amount are logged with an error category and return `404`/`400`, but no `failed_transaction` row is kept, because the transaction rolls back.
+- Requests for an unknown account, with an invalid amount or with a duplicate ID are logged with an error category and return `404`/`400`/`409`, but no `failed_transaction` row is kept: they fail before any valid account row is loaded, so there is no transaction row to attach the failure to.
 - The benchmark workload is 50,000 deposits to one account, which measures the worst case (a single hot row). A mixed workload of deposits, withdrawals and transfers across many accounts would scale further with more threads.
 - The integration tests need a local MySQL instance. Testcontainers is not used.

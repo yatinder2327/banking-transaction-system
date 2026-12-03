@@ -134,10 +134,21 @@ public class TransactionService {
         validateAmount(request.amount(), txId, "TRANSFER");
         validateDuplicateTransaction(txId, "TRANSFER");
 
+        // Same-account transfer: record it as REJECTED (ledger, failed_transaction,
+        // audit) instead of throwing, so the attempt shows up in history.
         if (request.sourceAccountId().equals(request.destinationAccountId())) {
-            logStructured("WARN", txId, "acctId=" + request.sourceAccountId(),
-                "TRANSFER", "FAILED", elapsedMs(startNanos), "INVALID_TRANSACTION");
-            throw new InvalidTransactionException("Source and destination accounts cannot be the same");
+            Account account = getLockedAccount(request.sourceAccountId(), txId, "TRANSFER");
+            BankTransaction transaction = createTransaction(txId, request.amount(), TransactionType.TRANSFER);
+            transaction.setSourceAccount(account);
+            transaction.setDestinationAccount(account);
+            transaction.setStatus(TransactionStatus.REJECTED);
+            BankTransaction saved = transactionRepository.save(transaction);
+            String message = "Transfer rejected: Source and destination accounts cannot be the same";
+            recordFailure(saved, "INVALID_TRANSACTION", message);
+            long durationMs = recordAudit(saved, "TRANSFER", "REJECTED", startNanos);
+            logStructured("WARN", saved.getTransactionId(), maskAccount(account), "TRANSFER", "REJECTED", durationMs, "INVALID_TRANSACTION");
+
+            return createTransferResponse(saved, account, account, message);
         }
 
         Long firstId = Math.min(request.sourceAccountId(), request.destinationAccountId());

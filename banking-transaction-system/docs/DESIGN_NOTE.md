@@ -3,15 +3,71 @@
 ## 1. System Architecture
 
 ```mermaid
-flowchart LR
-    C["ATM / Web / Mobile / Admin UI"] --> S["Spring Security (Session + CSRF + RBAC)"]
-    S --> API["REST Controllers (/api/transactions, /api/me, /api/reports, /api/performance)"]
-    API --> POOL["Bounded ExecutorService (1/5/10/20 Workers)"]
-    API --> SVC["TransactionService (@Transactional + SLF4J)"]
-    POOL --> SVC
-    SVC --> REPO["Spring Data JPA / JdbcTemplate (PESSIMISTIC_WRITE)"]
-    REPO --> DB[("MySQL 8.0 (HikariCP Pool=30)")]
+flowchart TB
+    subgraph Clients["Browser clients (static pages served by Spring Boot)"]
+        AUTH_UI["login.html / signup.html"]
+        ADMIN_UI["Admin dashboard<br/>index.html"]
+        CUST_UI["Customer portal<br/>customer-home.html"]
+    end
+
+    SEC["Spring Security<br/>session login · CSRF cookie · roles ADMIN / CUSTOMER<br/>CustomUserDetailsService"]
+
+    subgraph App["Spring Boot application (port 8888)"]
+        direction TB
+        subgraph Controllers["REST controllers"]
+            AUTHC["AuthController<br/>/api/auth (public)"]
+            PORTAL["CustomerPortalController<br/>/api/me (CUSTOMER)"]
+            ADMINC["Customer · Account · Transaction<br/>Audit · FailedTransaction controllers<br/>(ADMIN)"]
+            REPORT["ReportController<br/>/api/reports (ADMIN)"]
+            PERF["PerformanceController<br/>/api/performance (ADMIN)"]
+        end
+        POOL["Fixed thread pool<br/>ExecutorService (1–32 workers)"]
+        subgraph Services["Services"]
+            AUTHS["AuthService"]
+            CUSTS["CustomerService · AccountService"]
+            TXS["TransactionService<br/>@Transactional · row locks · audit · SLF4J"]
+        end
+        REPO["Spring Data JPA repositories<br/>AccountRepository: PESSIMISTIC_WRITE"]
+        JDBC["JdbcTemplate<br/>(report SQL, benchmark cleanup)"]
+        LOG["Logback<br/>logs/banking-transactions.log"]
+        BOOT["Startup runners<br/>AdminUserInitializer · SchemaMigrationRunner"]
+    end
+
+    DB[("MySQL 8.0 · InnoDB<br/>banking_transaction_db<br/>HikariCP pool = 30")]
+
+    AUTH_UI --> SEC
+    ADMIN_UI --> SEC
+    CUST_UI --> SEC
+    SEC --> AUTHC & PORTAL & ADMINC & REPORT & PERF
+    AUTHC --> AUTHS
+    PORTAL --> CUSTS
+    PORTAL --> TXS
+    ADMINC --> CUSTS
+    ADMINC --> TXS
+    PERF --> POOL --> TXS
+    REPORT --> JDBC
+    PERF --> JDBC
+    ADMINC -. "benchmark cleanup" .-> JDBC
+    AUTHS & CUSTS & TXS --> REPO
+    ADMINC -. "audit / failed lists (read-only)" .-> REPO
+    PORTAL -. "ownership checks" .-> REPO
+    PERF -. "temp customer + account" .-> REPO
+    BOOT --> REPO
+    BOOT --> JDBC
+    TXS --> LOG
+    REPO --> DB
+    JDBC --> DB
 ```
+
+**Layers**
+
+- **Clients:** plain HTML/CSS/JS pages in `src/main/resources/static`. After login, `auth.js` sends an `ADMIN` to `index.html` and a `CUSTOMER` to `customer-home.html`.
+- **Spring Security:** session-based login (`/api/auth/login`), a CSRF token in a cookie, and role checks: `/api/me/**` is for `CUSTOMER`; `/api/customers`, `/api/accounts`, `/api/transactions`, `/api/audit`, `/api/failed-transactions`, `/api/reports` and `/api/performance` are for `ADMIN`.
+- **Controllers:** thin REST layer. The admin and the customer portal call the same `TransactionService` methods, so every money movement follows the same locking and audit rules. Customer endpoints first check that the account (for a transfer, the source account) belongs to the logged-in customer. Read-only list endpoints (`AuditController`, `FailedTransactionController`) read their repository directly, since they have no business rules.
+- **Services:** business rules and transaction boundaries. `TransactionService` handles deposit, withdraw and transfer. `AccountService` handles account requests and approval (`PENDING_APPROVAL` → `ACTIVE` / `REJECTED`).
+- **Concurrency:** `PerformanceController` runs benchmark jobs on a bounded `ExecutorService` (`Executors.newFixedThreadPool`). Every worker calls the same `TransactionService.deposit`, so correctness under load comes from database row locks, not from Java locks.
+- **Persistence:** Spring Data JPA for entities. `JdbcTemplate` runs the aggregate report SQL and deletes benchmark data afterwards. HikariCP keeps up to 30 connections.
+- **Startup:** `AdminUserInitializer` creates the first `ADMIN` user from `BANK_ADMIN_*` settings if that email does not exist yet. `SchemaMigrationRunner` widens `account.status` to `VARCHAR(30)` on older databases so `PENDING_APPROVAL` fits.
 
 ---
 
@@ -20,9 +76,11 @@ flowchart LR
 ```mermaid
 erDiagram
     CUSTOMER ||--o{ ACCOUNT : owns
-    ACCOUNT ||--o{ TRANSACTIONS : source_or_destination
-    TRANSACTIONS ||--o{ TRANSACTION_AUDIT : audited_by
-    TRANSACTIONS ||--o| FAILED_TRANSACTION : failure_detail
+    CUSTOMER |o--o| APP_USER : "login for"
+    ACCOUNT |o--o{ TRANSACTIONS : "source of"
+    ACCOUNT |o--o{ TRANSACTIONS : "destination of"
+    TRANSACTIONS ||--o{ TRANSACTION_AUDIT : "audited by"
+    TRANSACTIONS ||--o| FAILED_TRANSACTION : "failure detail"
 
     CUSTOMER {
         bigint customer_id PK
@@ -31,22 +89,32 @@ erDiagram
         varchar phone UK
         datetime created_at
     }
+    APP_USER {
+        bigint id PK
+        varchar full_name
+        varchar email UK
+        varchar password "BCrypt hash"
+        varchar role "ADMIN | CUSTOMER"
+        bigint customer_id FK,UK "NULL for ADMIN"
+        bit enabled
+        datetime created_at
+    }
     ACCOUNT {
         bigint account_id PK
         bigint customer_id FK
         varchar account_number UK
-        decimal balance
-        varchar status
+        decimal balance "CHECK >= 0"
+        varchar status "PENDING_APPROVAL | ACTIVE | INACTIVE | FROZEN | REJECTED"
         datetime created_at
     }
     TRANSACTIONS {
         bigint id PK
-        varchar transaction_id UK
-        varchar type
-        decimal amount
-        bigint source_account_id FK
-        bigint destination_account_id FK
-        varchar status
+        varchar transaction_id UK "idempotency key"
+        varchar type "DEPOSIT | WITHDRAWAL | TRANSFER"
+        decimal amount "CHECK > 0"
+        bigint source_account_id FK "NULL for DEPOSIT"
+        bigint destination_account_id FK "NULL for WITHDRAWAL"
+        varchar status "SUCCESS | FAILED | REJECTED"
         datetime created_at
     }
     TRANSACTION_AUDIT {
@@ -60,12 +128,21 @@ erDiagram
     }
     FAILED_TRANSACTION {
         bigint failed_id PK
-        bigint transaction_id FK
+        bigint transaction_id FK,UK
         varchar error_category
         varchar reason
         datetime created_at
     }
 ```
+
+**Relationships**
+
+- A customer owns zero or more accounts. An account belongs to exactly one customer.
+- `app_user` holds login details. Each `CUSTOMER` user links to one customer (`customer_id` is unique). `ADMIN` users have `customer_id = NULL`. Customers created by an admin have no login, so the link is optional on both sides.
+- Every transaction row points to its accounts: a deposit has only a destination, a withdrawal only a source, a transfer both.
+- Every processed transaction gets at least one audit row (thread, operation, result, duration). A `REJECTED` transaction also gets one `failed_transaction` row with the reason.
+- `balance` is `DECIMAL(19,2)`, never floating point. `CHECK` constraints stop negative balances and non-positive amounts at the database level as well.
+- All six tables, with their constraints and indexes, are defined in `database/schema.sql`. Hibernate (`ddl-auto=update`) only adds missing columns; it never drops old ones.
 
 ---
 
@@ -78,17 +155,54 @@ erDiagram
   1. Application check: `transactionRepository.existsByTransactionId(transactionId)` throws `DuplicateTransactionException` (HTTP `409 Conflict`).
   2. Database constraint: `UNIQUE` index on `transactions.transaction_id` guarantees uniqueness even under race conditions.
 
+**Transfer flow (`TransactionService.transfer`, one `@Transactional` boundary)**
+
+```mermaid
+sequenceDiagram
+    participant C as Controller
+    participant S as TransactionService
+    participant DB as MySQL (InnoDB)
+    C->>S: transfer(src, dest, amount, txId)
+    S->>S: validate amount > 0
+    S->>DB: existsByTransactionId(txId)
+    alt duplicate
+        S-->>C: DuplicateTransactionException (409)
+    end
+    alt src == dest
+        S->>DB: SELECT ... FOR UPDATE (src)
+        S->>DB: INSERT transactions (REJECTED), failed_transaction (INVALID_TRANSACTION), transaction_audit
+    end
+    S->>DB: SELECT ... FOR UPDATE (min(src, dest))
+    S->>DB: SELECT ... FOR UPDATE (max(src, dest))
+    alt account not ACTIVE or balance too low
+        S->>DB: INSERT transactions (REJECTED), failed_transaction, transaction_audit
+    else OK
+        S->>DB: UPDATE both balances
+        S->>DB: INSERT transactions (SUCCESS), transaction_audit
+    end
+    S->>DB: COMMIT (row locks released)
+    S-->>C: response + structured log line
+```
+
+A rejected transfer is committed as a `REJECTED` row (not rolled back), so the failure stays visible in the ledger, the audit trail and the failed-transactions report.
+
 ---
 
 ## 4. Index Justification (`database/schema.sql`)
 
-| Index | Purpose |
-| :--- | :--- |
-| `idx_account_customer_id` | Speeds up `GET /api/me/accounts` and customer-to-account joins. |
-| `idx_account_status` | Accelerates Admin pending approval queue (`PENDING_APPROVAL`) and active-account lookups. |
-| `idx_tx_type_status_date` | Covers daily aggregation reports (`daily-by-type`) by grouping on `(created_at, type, status)`. |
-| `idx_tx_source_account`, `idx_tx_dest_account` | Prevents full table scans on account volume (`top-accounts`, `accounts-over-n`) and customer history joins. |
-| `idx_failed_category` | Speeds up `failed-by-reason` grouping. |
+| Index | Columns | Purpose |
+| :--- | :--- | :--- |
+| `idx_account_customer_id` | `account(customer_id)` | `GET /api/me/accounts`, `/api/accounts/customer/{id}` and customer-to-account joins. |
+| `idx_account_status` | `account(status)` | Admin approval queue (`/api/accounts/pending` → `PENDING_APPROVAL`). |
+| `idx_tx_created_at` | `transactions(created_at)` | Ledger ordered by newest first and date-range filters. |
+| `idx_tx_type_status_date` | `transactions(type, status, created_at)` | `daily-by-type` report: filters and groups by type and status per day. |
+| `idx_tx_source_account`, `idx_tx_dest_account` | `transactions(source_account_id)`, `(destination_account_id)` | `top-accounts`, `accounts-over-n`, `customer-history`; also backs the foreign keys. |
+| `idx_audit_tx_time` | `transaction_audit(transaction_id, event_timestamp)` | Audit trail of one transaction in time order; also backs the foreign key. |
+| `idx_audit_timestamp` | `transaction_audit(event_timestamp)` | Audit page, newest first (`ORDER BY event_timestamp DESC`). |
+| `idx_failed_category` | `failed_transaction(error_category)` | `failed-by-reason` grouping. |
+| `idx_failed_created_at` | `failed_transaction(created_at)` | Failed-transactions page, newest first (`ORDER BY created_at DESC`). |
+
+Unique keys (`account_number`, `transactions.transaction_id`, `customer.email`, `customer.phone`, `app_user.email`) also create indexes, so lookups by those columns need no extra index.
 
 Run `database/explain_analysis.sql` in MySQL to inspect `EXPLAIN ANALYZE` plans on your dataset.
 
