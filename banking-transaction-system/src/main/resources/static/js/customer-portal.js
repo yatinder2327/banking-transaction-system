@@ -352,17 +352,23 @@
 
     /**
      * Connects a transaction form (deposit / withdraw / transfer) to its API endpoint.
-     * Adds a hidden transactionId field, converts values to numbers, shows the result
-     * and refreshes accounts + transactions after each request.
+     * Adds a visible, read-only Transaction ID field, converts values to numbers,
+     * shows the result and refreshes accounts + transactions after each request.
      */
     function bindTxForm(formId, endpoint, resultId, label, prefix) {
         const formEl = document.getElementById(formId);
 
-        const idInput = document.createElement("input");
-        idInput.type = "hidden";
-        idInput.name = "transactionId";
+        // Read-only so the customer can see/note the ID but cannot reuse an old one
+        const idField = document.createElement("div");
+        idField.className = "form-field";
+        idField.innerHTML = `
+            <label>Transaction ID</label>
+            <input class="form-control" name="transactionId" readonly>
+            <small class="form-hint">Auto-generated for every new request.</small>
+        `;
+        (formEl.querySelector(".form-grid") || formEl).appendChild(idField);
+        const idInput = idField.querySelector("input");
         idInput.value = generateTxnId(prefix);
-        formEl.appendChild(idInput);
 
         // A reset means a new request, so issue a fresh ID.
         formEl.addEventListener("reset", () => {
@@ -382,7 +388,7 @@
                 const res = await Api.post(endpoint, data);
                 const isRejected = res.status === "REJECTED" || res.status === "FAILED";
                 result.className = `result-message show ${isRejected ? "error" : "ok"}`;
-                result.textContent = res.message || `Status: ${res.status}`;
+                result.textContent = `${res.message || `Status: ${res.status}`} (Transaction ID: ${res.transactionId || data.transactionId})`;
                 toast(isRejected ? `${label} rejected.` : `${label} successful.`);
                 if (!isRejected) {
                     form.reset();

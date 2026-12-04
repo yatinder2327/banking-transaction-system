@@ -67,12 +67,12 @@ public class TransactionService {
      * Deposits money into an account.
      * Steps: validate amount -> check duplicate id -> lock account -> check ACTIVE -> add balance -> audit.
      */
-    @Transactional
+    @Transactional(noRollbackFor = DuplicateTransactionException.class)
     public TransactionResponse deposit(TransactionRequest request) {
         long startNanos = System.nanoTime();
         String txId = resolveTransactionId(request.transactionId(), "DEP");
         validateAmount(request.amount(), txId, "DEPOSIT");
-        validateDuplicateTransaction(txId, "DEPOSIT");
+        rejectIfDuplicate(txId, TransactionType.DEPOSIT, request.amount(), null, request.accountId(), startNanos);
 
         // Lock the account row until this DB transaction ends
         Account account = getLockedAccount(request.accountId(), txId, "DEPOSIT");
@@ -107,12 +107,12 @@ public class TransactionService {
      * Withdraws money from an account.
      * Same flow as deposit, plus an insufficient balance check.
      */
-    @Transactional
+    @Transactional(noRollbackFor = DuplicateTransactionException.class)
     public TransactionResponse withdraw(TransactionRequest request) {
         long startNanos = System.nanoTime();
         String txId = resolveTransactionId(request.transactionId(), "WDR");
         validateAmount(request.amount(), txId, "WITHDRAWAL");
-        validateDuplicateTransaction(txId, "WITHDRAWAL");
+        rejectIfDuplicate(txId, TransactionType.WITHDRAWAL, request.amount(), request.accountId(), null, startNanos);
 
         Account account = getLockedAccount(request.accountId(), txId, "WITHDRAWAL");
         log.debug("Acquired lock for WITHDRAWAL transactionId={} account={} thread={}",
@@ -155,12 +155,13 @@ public class TransactionService {
     /**
      * Transfers money between two accounts atomically (debit and credit in one DB transaction).
      */
-    @Transactional
+    @Transactional(noRollbackFor = DuplicateTransactionException.class)
     public TransferResponse transfer(TransferRequest request) {
         long startNanos = System.nanoTime();
         String txId = resolveTransactionId(request.transactionId(), "TRF");
         validateAmount(request.amount(), txId, "TRANSFER");
-        validateDuplicateTransaction(txId, "TRANSFER");
+        rejectIfDuplicate(txId, TransactionType.TRANSFER, request.amount(),
+            request.sourceAccountId(), request.destinationAccountId(), startNanos);
 
         // Same-account transfer: record it as REJECTED (ledger, failed_transaction,
         // audit) instead of throwing, so the attempt shows up in history.
@@ -315,12 +316,52 @@ public class TransactionService {
         }
     }
 
-    // Same transaction id already processed -> throw DuplicateTransactionException (409)
-    private void validateDuplicateTransaction(String transactionId, String operation) {
-        if (transactionRepository.existsByTransactionId(transactionId)) {
-            logStructured("WARN", transactionId, "N/A", operation, "REJECTED", 0L, "DUPLICATE_TRANSACTION");
-            throw new DuplicateTransactionException("Duplicate transaction ID: " + transactionId);
+    /**
+     * Same transaction id already processed -> throw DuplicateTransactionException (409).
+     *
+     * The blocked attempt is still recorded so it shows up in Transaction History,
+     * Failed Transactions and the Audit Trail. transaction_id is UNIQUE, so the attempt is
+     * stored as a new REJECTED row with id "<original>-DUP-XXXXXX"; no balance is changed.
+     * These rows survive the exception because the public methods use
+     * noRollbackFor = DuplicateTransactionException.
+     */
+    private void rejectIfDuplicate(
+            String transactionId,
+            TransactionType type,
+            BigDecimal amount,
+            Long sourceAccountId,
+            Long destinationAccountId,
+            long startNanos) {
+
+        if (!transactionRepository.existsByTransactionId(transactionId)) {
+            return;
         }
+
+        // Plain lookups (no row lock) - only used to link the rejected attempt to its accounts
+        Account source = sourceAccountId != null ? accountRepository.findById(sourceAccountId).orElse(null) : null;
+        Account destination = destinationAccountId != null ? accountRepository.findById(destinationAccountId).orElse(null) : null;
+
+        BankTransaction attempt = createTransaction(duplicateAttemptId(transactionId), amount, type);
+        attempt.setSourceAccount(source);
+        attempt.setDestinationAccount(destination);
+        attempt.setStatus(TransactionStatus.REJECTED);
+        BankTransaction saved = transactionRepository.save(attempt);
+
+        recordFailure(saved, "DUPLICATE_TRANSACTION",
+            "Duplicate transaction ID: " + transactionId + " was already processed");
+        long durationMs = recordAudit(saved, type.name(), "REJECTED", startNanos);
+        logStructured("WARN", transactionId, maskAccount(source != null ? source : destination),
+            type.name(), "REJECTED", durationMs, "DUPLICATE_TRANSACTION");
+
+        throw new DuplicateTransactionException("Duplicate transaction ID: " + transactionId);
+    }
+
+    // Unique id for a recorded duplicate attempt, e.g. "DEP-1A2B3C4D5E6F-DUP-9F8E7D" (max 64 chars)
+    private String duplicateAttemptId(String originalId) {
+        String suffix = "-DUP-" + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+        int maxBase = 64 - suffix.length();
+        String base = originalId.length() > maxBase ? originalId.substring(0, maxBase) : originalId;
+        return base + suffix;
     }
 
     // Loads the account with a row lock; throws AccountNotFoundException (404) if it does not exist

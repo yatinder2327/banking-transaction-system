@@ -99,7 +99,7 @@ class TransactionServiceUnitTest {
         verify(auditRepository, times(1)).save(any());
     }
 
-    // Duplicate transaction id is rejected before any account lock or save happens
+    // Duplicate transaction id is rejected before any account lock; the attempt is recorded as REJECTED
     @Test
     void deposit_duplicateTransactionId_throwsDuplicateException() {
         when(transactionRepository.existsByTransactionId("DUP-1")).thenReturn(true);
@@ -108,8 +108,12 @@ class TransactionServiceUnitTest {
             transactionService.deposit(new TransactionRequest(1L, new BigDecimal("100.00"), "DUP-1"))
         );
 
+        // No lock and no balance change, but the blocked attempt is recorded as a
+        // REJECTED row (history), a failed_transaction row and an audit row
         verify(accountRepository, never()).findByAccountIdForUpdate(any());
-        verify(transactionRepository, never()).save(any());
+        verify(transactionRepository, times(1)).save(any());
+        verify(failedRepository, times(1)).save(any());
+        verify(auditRepository, times(1)).save(any());
     }
 
     // Unknown account id -> AccountNotFoundException
