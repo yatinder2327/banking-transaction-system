@@ -18,6 +18,11 @@ import com.example.banking_transaction_system.service.TransactionService;
 
 import jakarta.validation.Valid;
 
+/**
+ * Admin REST API for money transactions (/api/transactions):
+ * view the ledger, deposit, withdraw and transfer between accounts.
+ * All business rules are implemented in TransactionService.
+ */
 @RestController
 @RequestMapping("/api/transactions")
 public class TransactionController {
@@ -28,23 +33,27 @@ public class TransactionController {
         this.transactionService = transactionService;
     }
 
+    // GET /api/transactions - all transactions (ledger view)
     @GetMapping
     public ResponseEntity<List<TransactionLedgerResponse>> getAllTransactions() {
         return ResponseEntity.ok(transactionService.getAllTransactions());
     }
 
+    // POST /api/transactions/deposit - add money to an account
     @PostMapping("/deposit")
     public ResponseEntity<TransactionResponse> deposit(
             @Valid @RequestBody TransactionRequest request) {
         return ResponseEntity.ok(transactionService.deposit(request));
     }
 
+    // POST /api/transactions/withdraw - take money out of an account
     @PostMapping("/withdraw")
     public ResponseEntity<TransactionResponse> withdraw(
             @Valid @RequestBody TransactionRequest request) {
         return ResponseEntity.ok(transactionService.withdraw(request));
     }
 
+    // POST /api/transactions/transfer - move money from one account to another
     @PostMapping("/transfer")
     public ResponseEntity<TransferResponse> transfer(
             @Valid @RequestBody TransferRequest request) {

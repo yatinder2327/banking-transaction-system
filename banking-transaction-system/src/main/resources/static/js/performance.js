@@ -1,7 +1,13 @@
+/**
+ * performance.js - "Performance Testing" page of the admin dashboard.
+ * Starts a load-test (benchmark) on the server with the chosen number of
+ * transactions and worker threads, polls its progress and shows time, TPS and history.
+ */
 (() => {
 
     const container = document.getElementById("performance-content");
 
+    // Build the benchmark form, progress bar, metrics and history table inside #performance-content
     container.innerHTML = `
 
         <div class="panel form-panel">
@@ -161,9 +167,11 @@
         </div>
     `;
 
+    // Timer used to poll the job status; history of completed runs (newest first)
     let activePollTimer = null;
     const benchmarkHistory = [];
 
+    // Updates the progress bar and metric cards from a status response
     function updateMetrics(statusData) {
         const pct = statusData.progressPercent ?? 0;
         const bar = document.getElementById("bench-progress-bar");
@@ -187,12 +195,14 @@
             statusData.tps ?? "—";
     }
 
+    // Benchmark form submit: start a job on the server, then poll its status every 250 ms
     document.getElementById("benchmark-form").addEventListener(
         "submit",
         async event => {
 
             event.preventDefault();
 
+            // Stop any previous polling before starting a new run
             if (activePollTimer) {
                 clearInterval(activePollTimer);
                 activePollTimer = null;
@@ -222,6 +232,7 @@
             });
 
             try {
+                // Start the benchmark (server returns a job id immediately)
                 const startRes = await Api.post("/api/performance/start", data);
                 const jobId = startRes.jobId;
 
@@ -230,6 +241,7 @@
                         const statusData = await Api.get(`/api/performance/status/${jobId}`);
                         updateMetrics(statusData);
 
+                        // Finished: stop polling and add the result to the history table
                         if (statusData.status === "COMPLETED") {
                             clearInterval(activePollTimer);
                             activePollTimer = null;
@@ -250,6 +262,7 @@
                                     <td><strong>${row.tps}</strong></td>
                                 </tr>
                             `).join("");
+                        // Server reported a failure
                         } else if (statusData.status === "FAILED") {
                             clearInterval(activePollTimer);
                             activePollTimer = null;

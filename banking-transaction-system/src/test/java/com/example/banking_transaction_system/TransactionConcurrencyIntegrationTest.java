@@ -27,6 +27,10 @@ import com.example.banking_transaction_system.repository.AccountRepository;
 import com.example.banking_transaction_system.repository.CustomerRepository;
 import com.example.banking_transaction_system.service.TransactionService;
 
+/**
+ * Integration tests against a real MySQL database for concurrency and idempotency.
+ * Runs only when the DB_PASSWORD environment variable is set.
+ */
 @SpringBootTest
 @EnabledIfEnvironmentVariable(named = "DB_PASSWORD", matches = ".+")
 class TransactionConcurrencyIntegrationTest {
@@ -35,6 +39,7 @@ class TransactionConcurrencyIntegrationTest {
     @Autowired private AccountRepository accountRepository;
     @Autowired private TransactionService transactionService;
 
+    // Helper: creates a fresh customer + ACTIVE account with the given balance (random unique data)
     private Account createActiveAccount(BigDecimal initialBalance) {
         String tag = UUID.randomUUID().toString().substring(0, 8);
         Customer c = new Customer();
@@ -51,6 +56,7 @@ class TransactionConcurrencyIntegrationTest {
         return accountRepository.save(a);
     }
 
+    // Balance 10000, two parallel withdrawals of 7000 and 5000: row locking must allow only one to succeed
     @Test
     void mandatoryScenario_concurrentWithdrawals_onlyOneSucceedsAndBalanceNonNegative() throws Exception {
         Account acc = createActiveAccount(new BigDecimal("10000.00"));
@@ -76,6 +82,7 @@ class TransactionConcurrencyIntegrationTest {
             );
         });
 
+        // Wait until both threads are ready, then release them at the same time to force a race
         ready.await();
         start.countDown();
 
@@ -97,6 +104,7 @@ class TransactionConcurrencyIntegrationTest {
         assertTrue(updated.getBalance().compareTo(BigDecimal.ZERO) >= 0, "Balance must never go negative");
     }
 
+    // Same transaction id sent twice: second call must fail and the balance must change only once
     @Test
     void idempotency_duplicateTransactionId_doesNotApplyTwice() {
         Account acc = createActiveAccount(new BigDecimal("1000.00"));
@@ -116,6 +124,7 @@ class TransactionConcurrencyIntegrationTest {
         assertEquals(0, new BigDecimal("1500.00").compareTo(updated.getBalance()));
     }
 
+    // 10 opposite transfers (A->B and B->A) in parallel: must not deadlock and total money must stay the same
     @Test
     void concurrentOppositeTransfers_deadlockFreeAndConservesTotalBalance() throws Exception {
         Account a = createActiveAccount(new BigDecimal("10000.00"));

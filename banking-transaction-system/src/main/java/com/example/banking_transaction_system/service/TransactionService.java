@@ -29,6 +29,18 @@ import com.example.banking_transaction_system.repository.FailedTransactionReposi
 import com.example.banking_transaction_system.repository.TransactionAuditRepository;
 import com.example.banking_transaction_system.repository.TransactionRepository;
 
+/**
+ * Core business logic for money movement: deposit, withdraw and transfer.
+ *
+ * Key points:
+ * - Each operation runs in one DB transaction (@Transactional) - all changes commit or roll back together.
+ * - Accounts are loaded with a pessimistic row lock (SELECT ... FOR UPDATE) so concurrent
+ *   requests on the same account are processed one after another (no lost updates).
+ * - Duplicate transaction ids are blocked (idempotency).
+ * - Business rule failures (inactive account, insufficient balance, same account transfer)
+ *   are saved as REJECTED transactions with a failed_transaction record, instead of throwing.
+ * - Every processed transaction gets an audit record and a structured log line.
+ */
 @Service
 public class TransactionService {
 
@@ -51,6 +63,10 @@ public class TransactionService {
         this.failedRepository = failedRepository;
     }
 
+    /**
+     * Deposits money into an account.
+     * Steps: validate amount -> check duplicate id -> lock account -> check ACTIVE -> add balance -> audit.
+     */
     @Transactional
     public TransactionResponse deposit(TransactionRequest request) {
         long startNanos = System.nanoTime();
@@ -58,6 +74,7 @@ public class TransactionService {
         validateAmount(request.amount(), txId, "DEPOSIT");
         validateDuplicateTransaction(txId, "DEPOSIT");
 
+        // Lock the account row until this DB transaction ends
         Account account = getLockedAccount(request.accountId(), txId, "DEPOSIT");
         log.debug("Acquired lock for DEPOSIT transactionId={} account={} thread={}",
             txId, maskAccount(account), Thread.currentThread().getName());
@@ -65,6 +82,7 @@ public class TransactionService {
         BankTransaction transaction = createTransaction(txId, request.amount(), TransactionType.DEPOSIT);
         transaction.setDestinationAccount(account);
 
+        // Inactive/frozen/pending account: save as REJECTED and record the failure reason
         if (account.getStatus() != AccountStatus.ACTIVE) {
             transaction.setStatus(TransactionStatus.REJECTED);
             BankTransaction saved = transactionRepository.save(transaction);
@@ -75,6 +93,7 @@ public class TransactionService {
             return createResponse(saved, account, "Deposit rejected: Account is not active");
         }
 
+        // Happy path: add the amount (balance change is saved on commit because the entity is managed)
         account.setBalance(account.getBalance().add(request.amount()));
         transaction.setStatus(TransactionStatus.SUCCESS);
         BankTransaction saved = transactionRepository.save(transaction);
@@ -84,6 +103,10 @@ public class TransactionService {
         return createResponse(saved, account, "Deposit successful");
     }
 
+    /**
+     * Withdraws money from an account.
+     * Same flow as deposit, plus an insufficient balance check.
+     */
     @Transactional
     public TransactionResponse withdraw(TransactionRequest request) {
         long startNanos = System.nanoTime();
@@ -108,6 +131,7 @@ public class TransactionService {
             return createResponse(saved, account, "Withdrawal rejected: Account is not active");
         }
 
+        // Balance lower than the requested amount -> REJECTED
         if (account.getBalance().compareTo(request.amount()) < 0) {
             transaction.setStatus(TransactionStatus.REJECTED);
             BankTransaction saved = transactionRepository.save(transaction);
@@ -118,6 +142,7 @@ public class TransactionService {
             return createResponse(saved, account, "Withdrawal rejected: Insufficient balance");
         }
 
+        // Happy path: subtract the amount
         account.setBalance(account.getBalance().subtract(request.amount()));
         transaction.setStatus(TransactionStatus.SUCCESS);
         BankTransaction saved = transactionRepository.save(transaction);
@@ -127,6 +152,9 @@ public class TransactionService {
         return createResponse(saved, account, "Withdrawal successful");
     }
 
+    /**
+     * Transfers money between two accounts atomically (debit and credit in one DB transaction).
+     */
     @Transactional
     public TransferResponse transfer(TransferRequest request) {
         long startNanos = System.nanoTime();
@@ -151,11 +179,14 @@ public class TransactionService {
             return createTransferResponse(saved, account, account, message);
         }
 
+        // Deadlock prevention: always lock the lower account id first, then the higher one.
+        // Two opposite transfers (A->B and B->A) then lock in the same order and cannot deadlock.
         Long firstId = Math.min(request.sourceAccountId(), request.destinationAccountId());
         Long secondId = Math.max(request.sourceAccountId(), request.destinationAccountId());
         Account firstAccount = getLockedAccount(firstId, txId, "TRANSFER");
         Account secondAccount = getLockedAccount(secondId, txId, "TRANSFER");
 
+        // Map the locked accounts back to source/destination
         Account sourceAccount = request.sourceAccountId().equals(firstId) ? firstAccount : secondAccount;
         Account destinationAccount = request.destinationAccountId().equals(firstId) ? firstAccount : secondAccount;
         String acctPair = maskAccount(sourceAccount) + "->" + maskAccount(destinationAccount);
@@ -170,6 +201,7 @@ public class TransactionService {
         transaction.setSourceAccount(sourceAccount);
         transaction.setDestinationAccount(destinationAccount);
 
+        // Both accounts must be ACTIVE
         if (sourceAccount.getStatus() != AccountStatus.ACTIVE
                 || destinationAccount.getStatus() != AccountStatus.ACTIVE) {
             transaction.setStatus(TransactionStatus.REJECTED);
@@ -184,6 +216,7 @@ public class TransactionService {
             );
         }
 
+        // Source account must have enough balance
         if (sourceAccount.getBalance().compareTo(request.amount()) < 0) {
             transaction.setStatus(TransactionStatus.REJECTED);
             BankTransaction saved = transactionRepository.save(transaction);
@@ -197,6 +230,7 @@ public class TransactionService {
             );
         }
 
+        // Happy path: debit source and credit destination together
         sourceAccount.setBalance(sourceAccount.getBalance().subtract(request.amount()));
         destinationAccount.setBalance(destinationAccount.getBalance().add(request.amount()));
         transaction.setStatus(TransactionStatus.SUCCESS);
@@ -207,6 +241,7 @@ public class TransactionService {
         return createTransferResponse(saved, sourceAccount, destinationAccount, "Transfer Successful");
     }
 
+    // Admin ledger: all transactions newest first, excluding performance benchmark rows (PERF-*)
     @Transactional(readOnly = true)
     public List<TransactionLedgerResponse> getAllTransactions() {
         return transactionRepository.findAllByOrderByCreatedAtDesc()
@@ -216,6 +251,7 @@ public class TransactionService {
             .toList();
     }
 
+    // Transactions involving any account of the given customer
     @Transactional(readOnly = true)
     public List<TransactionLedgerResponse> getCustomerTransactions(Long customerId) {
         return transactionRepository.findByCustomerId(customerId)
@@ -224,6 +260,7 @@ public class TransactionService {
             .toList();
     }
 
+    // Converts a BankTransaction entity into a ledger row DTO
     private TransactionLedgerResponse mapToLedger(BankTransaction tx) {
         return new TransactionLedgerResponse(
             tx.getId(),
@@ -239,6 +276,7 @@ public class TransactionService {
         );
     }
 
+    // Saves an audit record (thread, operation, result, duration) and returns the duration in ms
     private long recordAudit(
             BankTransaction transaction,
             String operation,
@@ -256,6 +294,7 @@ public class TransactionService {
         return durationMs;
     }
 
+    // Saves why a transaction failed into the failed_transaction table
     private void recordFailure(
             BankTransaction transaction,
             String errorCategory,
@@ -268,6 +307,7 @@ public class TransactionService {
         failedRepository.save(failed);
     }
 
+    // Amount must be greater than zero, otherwise throw InvalidTransactionException (400)
     private void validateAmount(BigDecimal amount, String transactionId, String operation) {
         if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
             logStructured("WARN", transactionId, "N/A", operation, "FAILED", 0L, "INVALID_TRANSACTION");
@@ -275,6 +315,7 @@ public class TransactionService {
         }
     }
 
+    // Same transaction id already processed -> throw DuplicateTransactionException (409)
     private void validateDuplicateTransaction(String transactionId, String operation) {
         if (transactionRepository.existsByTransactionId(transactionId)) {
             logStructured("WARN", transactionId, "N/A", operation, "REJECTED", 0L, "DUPLICATE_TRANSACTION");
@@ -282,6 +323,7 @@ public class TransactionService {
         }
     }
 
+    // Loads the account with a row lock; throws AccountNotFoundException (404) if it does not exist
     private Account getLockedAccount(Long accountId, String transactionId, String operation) {
         Account account = accountRepository.findByAccountIdForUpdate(accountId);
         if (account == null) {
@@ -291,6 +333,7 @@ public class TransactionService {
         return account;
     }
 
+    // Uses the client's transaction id, or generates one like "DEP-1A2B3C4D5E6F"
     private String resolveTransactionId(String provided, String prefix) {
         if (provided != null && !provided.isBlank()) {
             return provided.trim();
@@ -298,6 +341,7 @@ public class TransactionService {
         return prefix + "-" + UUID.randomUUID().toString().replace("-", "").substring(0, 12).toUpperCase();
     }
 
+    // Creates a new (not yet saved) transaction object with id, type and amount
     private BankTransaction createTransaction(String transactionId, BigDecimal amount, TransactionType type) {
         BankTransaction transaction = new BankTransaction();
         transaction.setTransactionId(transactionId);
@@ -306,6 +350,7 @@ public class TransactionService {
         return transaction;
     }
 
+    // Builds the deposit/withdraw API response
     private TransactionResponse createResponse(
             BankTransaction transaction, Account account, String message) {
         return new TransactionResponse(
@@ -320,6 +365,7 @@ public class TransactionService {
         );
     }
 
+    // Builds the transfer API response with both balances
     private TransferResponse createTransferResponse(
             BankTransaction transaction, Account sourceAccount, Account destinationAccount, String message) {
         return new TransferResponse(
@@ -335,10 +381,12 @@ public class TransactionService {
         );
     }
 
+    // Milliseconds elapsed since startNanos
     private long elapsedMs(long startNanos) {
         return (System.nanoTime() - startNanos) / 1_000_000L;
     }
 
+    // Hides most of the account number in logs, e.g. "acctId=5(****1234)"
     private String maskAccount(Account account) {
         if (account == null || account.getAccountNumber() == null) {
             return "acctId=unknown";
@@ -348,6 +396,10 @@ public class TransactionService {
         return "acctId=" + account.getAccountId() + "(****" + suffix + ")";
     }
 
+    /**
+     * Writes one key=value style log line for a transaction
+     * (txId, account, thread, operation, result, duration, error category) at the given level.
+     */
     private void logStructured(
             String level,
             String transactionId,

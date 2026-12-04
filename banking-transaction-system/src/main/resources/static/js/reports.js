@@ -1,7 +1,14 @@
+/**
+ * reports.js - "SQL Reports" page of the admin dashboard.
+ * Shows one card per report; clicking "Run Report" calls the matching
+ * /api/reports/* endpoint and displays the result as a Chart.js chart,
+ * a data table and (optionally) the raw JSON.
+ */
 (() => {
 
     const container = document.getElementById("reports-content");
 
+    // Report definitions: key must match API_CONFIG.endpoints.reports[key]
     const reports = [
         {
             key: "topAccounts",
@@ -40,12 +47,14 @@
         }
     ];
 
+    // Colours used for pie/doughnut chart slices
     const PALETTE = [
         "#315be8", "#14966b", "#e4a53d", "#d94b5b",
         "#6366f1", "#0ea5e9", "#ec4899", "#84cc16",
         "#f97316", "#64748b"
     ];
 
+    // Build the report cards and the result area inside #reports-content
     container.innerHTML = `
         <div class="report-list">
             ${reports.map(report => `
@@ -100,11 +109,14 @@
         </div>
     `;
 
+    // Current Chart.js chart (destroyed before drawing a new one)
     let chartInstance = null;
 
+    // Returns a Chart.js config for the given report, or null if there is no data
     function buildChartConfig(key, rows) {
         if (!rows || rows.length === 0) return null;
 
+        // Bar chart: transaction count per account (label = customer name + last 4 digits of account)
         if (key === "topAccounts") {
             return {
                 type: "bar",
@@ -126,6 +138,7 @@
             };
         }
 
+        // Doughnut chart: number of failures per category/reason
         if (key === "failedReasons") {
             return {
                 type: "doughnut",
@@ -145,6 +158,7 @@
             };
         }
 
+        // Grouped bar chart: total amount per day for each transaction type
         if (key === "dailyType") {
             const dates = [...new Set(rows.map(r => String(r.tx_date)))];
             const types = ["DEPOSIT", "WITHDRAWAL", "TRANSFER"];
@@ -172,6 +186,7 @@
             };
         }
 
+        // Bar chart: accounts with more than N transactions
         if (key === "accountsOverN") {
             return {
                 type: "bar",
@@ -193,6 +208,7 @@
             };
         }
 
+        // Pie chart: total transaction volume per customer
         if (key === "customerHistory") {
             return {
                 type: "pie",
@@ -216,6 +232,7 @@
         return null;
     }
 
+    // Builds a generic table from the result rows (column names come from the first row's keys)
     function renderTable(rows) {
         const thead = document.getElementById("report-table-head");
         const tbody = document.getElementById("report-table-body");
@@ -233,11 +250,13 @@
         ).join("");
     }
 
+    // Show/hide the raw JSON output
     document.getElementById("toggle-raw-json").addEventListener("click", () => {
         const pre = document.getElementById("report-output");
         pre.hidden = !pre.hidden;
     });
 
+    // "Run Report" buttons: fetch the report and show table + chart
     container.querySelectorAll("[data-report]").forEach(button => {
         button.addEventListener("click", async () => {
             const key = button.dataset.report;
@@ -267,6 +286,7 @@
                 visualWrap.hidden = false;
                 renderTable(rows);
 
+                // Remove the old chart before drawing a new one on the same canvas
                 if (chartInstance) {
                     chartInstance.destroy();
                     chartInstance = null;

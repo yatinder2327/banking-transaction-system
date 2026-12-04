@@ -6,6 +6,9 @@ import java.time.LocalDateTime;
 import com.example.banking_transaction_system.enums.TransactionStatus;
 import com.example.banking_transaction_system.enums.TransactionType;
 
+/**
+ * Result of a deposit or withdraw: final status, updated balance and a message.
+ */
 public record TransactionResponse(
     String transactionId,
     TransactionType type,

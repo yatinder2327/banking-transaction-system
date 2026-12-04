@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+/**
+ * Admin REST API for SQL based reports (/api/reports).
+ * Each endpoint runs a native SQL query with JdbcTemplate and returns rows as a list of maps.
+ */
 @RestController
 @RequestMapping("/api/reports")
 public class ReportController {
@@ -20,6 +24,7 @@ public class ReportController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    // GET /api/reports/top-accounts - top 10 accounts by number of transactions (then by balance)
     @GetMapping("/top-accounts")
     public ResponseEntity<List<Map<String, Object>>> topAccounts() {
         String sql = """
@@ -40,6 +45,7 @@ public class ReportController {
         return ResponseEntity.ok(jdbcTemplate.queryForList(sql));
     }
 
+    // GET /api/reports/failed-by-reason - count of failed transactions grouped by category and reason
     @GetMapping("/failed-by-reason")
     public ResponseEntity<List<Map<String, Object>>> failedByReason() {
         String sql = """
@@ -53,6 +59,7 @@ public class ReportController {
         return ResponseEntity.ok(jdbcTemplate.queryForList(sql));
     }
 
+    // GET /api/reports/daily-by-type - per day: count and total amount by transaction type and status
     @GetMapping("/daily-by-type")
     public ResponseEntity<List<Map<String, Object>>> dailyByType() {
         String sql = """
@@ -68,6 +75,7 @@ public class ReportController {
         return ResponseEntity.ok(jdbcTemplate.queryForList(sql));
     }
 
+    // GET /api/reports/accounts-over-n?n=5 - accounts having more than N transactions
     @GetMapping("/accounts-over-n")
     public ResponseEntity<List<Map<String, Object>>> accountsOverN(
             @RequestParam(defaultValue = "5") int n) {
@@ -89,6 +97,11 @@ public class ReportController {
         return ResponseEntity.ok(jdbcTemplate.queryForList(sql, n));
     }
 
+    /**
+     * GET /api/reports/customer-history
+     * - with ?customerId=X : full transaction list of that customer
+     * - without parameter  : summary per customer (accounts, transactions, total volume)
+     */
     @GetMapping("/customer-history")
     public ResponseEntity<List<Map<String, Object>>> customerHistory(
             @RequestParam(required = false) Long customerId) {

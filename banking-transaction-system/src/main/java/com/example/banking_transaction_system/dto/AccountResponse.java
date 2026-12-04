@@ -5,6 +5,9 @@ import java.time.LocalDateTime;
 
 import com.example.banking_transaction_system.enums.AccountStatus;
 
+/**
+ * Account details sent back to the client (API response).
+ */
 public record AccountResponse(
     Long accountId,
     Long customerId,

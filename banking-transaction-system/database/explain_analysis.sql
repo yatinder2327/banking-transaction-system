@@ -1,3 +1,4 @@
+-- EXPLAIN ANALYZE versions of the main report queries, used to check that the indexes in schema.sql are used.
 USE banking_transaction_db;
 
 -- Query 1: Top 10 accounts by transaction volume

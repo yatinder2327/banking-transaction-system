@@ -30,6 +30,9 @@ import com.example.banking_transaction_system.repository.TransactionAuditReposit
 import com.example.banking_transaction_system.repository.TransactionRepository;
 import com.example.banking_transaction_system.service.TransactionService;
 
+/**
+ * Unit tests for TransactionService business rules using Mockito mocks (no database needed).
+ */
 @ExtendWith(MockitoExtension.class)
 class TransactionServiceUnitTest {
 
@@ -47,6 +50,7 @@ class TransactionServiceUnitTest {
         );
     }
 
+    // Helper: builds a test Account (Mockito spy-like mock: real getters/setters, but getAccountId() is stubbed)
     private Account makeAccount(Long id, String number, BigDecimal balance, AccountStatus status) {
         Customer c = new Customer();
         c.setName("Test User");
@@ -59,6 +63,7 @@ class TransactionServiceUnitTest {
         return a;
     }
 
+    // Successful deposit increases balance and writes one audit record, no failure record
     @Test
     void deposit_activeAccount_updatesBalanceAndAudits() {
         Account acc = makeAccount(1L, "ACC1001", new BigDecimal("1000.00"), AccountStatus.ACTIVE);
@@ -76,6 +81,7 @@ class TransactionServiceUnitTest {
         verify(failedRepository, never()).save(any());
     }
 
+    // Withdrawal larger than balance is REJECTED, balance unchanged, failure + audit recorded
     @Test
     void withdraw_insufficientBalance_rejectsAndRecordsFailure() {
         Account acc = makeAccount(1L, "ACC1001", new BigDecimal("400.00"), AccountStatus.ACTIVE);
@@ -93,6 +99,7 @@ class TransactionServiceUnitTest {
         verify(auditRepository, times(1)).save(any());
     }
 
+    // Duplicate transaction id is rejected before any account lock or save happens
     @Test
     void deposit_duplicateTransactionId_throwsDuplicateException() {
         when(transactionRepository.existsByTransactionId("DUP-1")).thenReturn(true);
@@ -105,6 +112,7 @@ class TransactionServiceUnitTest {
         verify(transactionRepository, never()).save(any());
     }
 
+    // Unknown account id -> AccountNotFoundException
     @Test
     void deposit_missingAccount_throwsAccountNotFoundException() {
         when(transactionRepository.existsByTransactionId("TXN-404")).thenReturn(false);
@@ -115,6 +123,7 @@ class TransactionServiceUnitTest {
         );
     }
 
+    // Zero amount -> InvalidTransactionException
     @Test
     void withdraw_nonPositiveAmount_throwsInvalidTransactionException() {
         assertThrows(InvalidTransactionException.class, () ->
@@ -122,6 +131,7 @@ class TransactionServiceUnitTest {
         );
     }
 
+    // Transfer from id 5 to id 1 must still lock account 1 first (deadlock prevention ordering)
     @Test
     void transfer_locksLowerAccountIdFirst() {
         Account a1 = makeAccount(1L, "ACC1001", new BigDecimal("1000.00"), AccountStatus.ACTIVE);

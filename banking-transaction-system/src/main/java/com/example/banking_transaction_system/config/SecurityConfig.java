@@ -16,31 +16,45 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
 
+/**
+ * Spring Security configuration.
+ * - Session based login (no JWT): the security context is stored in the HTTP session.
+ * - CSRF protection using a cookie (XSRF-TOKEN) that the frontend JS can read.
+ * - Role based access: ADMIN can use banking/admin APIs, CUSTOMER can use /api/me/**.
+ */
 @Configuration
 public class SecurityConfig {
 
+    // BCrypt is used to hash and verify user passwords
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
+    // Stores the logged-in user's SecurityContext inside the HTTP session
     @Bean
     public SecurityContextRepository securityContextRepository() {
         return new HttpSessionSecurityContextRepository();
     }
 
+    // Exposes the AuthenticationManager so AuthController can authenticate email/password logins
     @Bean
     public AuthenticationManager authenticationManager(
             AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
     }
 
+    /**
+     * Main security filter chain: CSRF, session handling, URL access rules
+     * and custom 401/403 error responses.
+     */
     @Bean
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository)
             throws Exception {
 
+        // CSRF token is kept in a cookie readable by JavaScript (sent back in the X-XSRF-TOKEN header)
         CookieCsrfTokenRepository csrfRepository =
                 CookieCsrfTokenRepository.withHttpOnlyFalse();
 
@@ -56,6 +70,7 @@ public class SecurityConfig {
                 .securityContextRepository(securityContextRepository)
             )
 
+            // Create session only when needed; change session id after login to prevent session fixation
             .sessionManagement(session -> session
                 .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED)
                 .sessionFixation(fixation -> fixation.changeSessionId())
@@ -104,10 +119,12 @@ public class SecurityConfig {
                 .anyRequest().authenticated()
             )
 
+            // Default login form, HTTP Basic and logout are disabled - custom /api/auth endpoints are used instead
             .formLogin(form -> form.disable())
             .httpBasic(basic -> basic.disable())
             .logout(logout -> logout.disable())
 
+            // Return plain 401 (not logged in) / 403 (wrong role) instead of redirecting to a login page
             .exceptionHandling(exceptions -> exceptions
                 .authenticationEntryPoint((request, response, exception) ->
                     response.sendError(

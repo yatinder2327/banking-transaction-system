@@ -17,11 +17,17 @@ Run the schema script (it creates the database, the tables and the indexes):
 mysql -u root -p < banking-transaction-system/database/schema.sql
 ```
 
-Optional sample data:
+(`database/init.sql` creates only the empty database. `schema.sql` already does that too, so `init.sql` is optional.)
+
+Optional sample data (3 customers, each with one `ACTIVE` account; no logins and no transactions). It is safe to run more than once:
 
 ```bash
 mysql -u root -p < banking-transaction-system/database/seed.sql
 ```
+
+The first `ADMIN` login is not in any SQL script. `AdminUserInitializer` creates it at startup from `BANK_ADMIN_NAME`, `BANK_ADMIN_EMAIL` and `BANK_ADMIN_PASSWORD` (at least 12 characters) in `local.properties`, but only if that email does not exist yet.
+
+> Run `schema.sql` **before** the first application start. With `ddl-auto=update`, Hibernate would otherwise create the tables itself, without the `CHECK` constraints and the named indexes below.
 
 > Tables are created **in the order below**. Every table except `customer` has a foreign key to a table above it: `app_user` → `customer`, `account` → `customer`, `transactions` → `account`, and `transaction_audit` / `failed_transaction` → `transactions`.
 
@@ -49,9 +55,9 @@ erDiagram
   | WITHDRAWAL | the account | NULL |
   | TRANSFER | sender | receiver |
 
-- Every processed transaction has one or more **transaction_audit** rows.
+- Every processed transaction (`SUCCESS` or `REJECTED`) gets one **transaction_audit** row. The table allows more than one row per transaction.
 - A rejected or failed transaction has **exactly one** **failed_transaction** row that gives the reason (`transaction_id` is UNIQUE).
-- Both log tables point to the numeric `transactions.id` (BIGINT) with a real foreign key, **not** to the business ID `transactions.transaction_id` (`TXN-…`).
+- Both log tables point to the numeric `transactions.id` (BIGINT) with a real foreign key, **not** to the business ID `transactions.transaction_id` (`DEP-…`, `WDR-…`, `TRF-…`).
 - Because of these foreign keys, a `transactions` row is saved **before** its audit or failure row.
 
 ---
@@ -148,7 +154,7 @@ CREATE TABLE IF NOT EXISTS account (
 |---|---|---|---|---|---|
 | account_id | BIGINT | NO | PK | auto_increment | Unique account ID |
 | customer_id | BIGINT | NO | FK → customer, INDEX | | Owner of the account |
-| account_number | VARCHAR(20) | NO | UNIQUE | | Account number |
+| account_number | VARCHAR(20) | NO | UNIQUE | | Account number: entered by the admin (stored upper-case), or else generated as 16 random upper-case hex characters |
 | balance | DECIMAL(19,2) | NO | | 0.00 | Current balance, never negative |
 | status | VARCHAR(30) | NO | INDEX | 'ACTIVE' | `PENDING_APPROVAL`, `ACTIVE`, `INACTIVE`, `FROZEN` or `REJECTED` |
 | created_at | DATETIME(6) | NO | | CURRENT_TIMESTAMP(6) | When the account was opened |
@@ -156,7 +162,7 @@ CREATE TABLE IF NOT EXISTS account (
 **Constraints and indexes**
 - `fk_account_customer`: the customer must exist.
 - `chk_account_balance`: the balance can never go below 0.
-- `chk_account_status`: only the five statuses of the Java enum `AccountStatus` (stored with `@Enumerated(EnumType.STRING)`). A customer's account request starts as `PENDING_APPROVAL`; an admin moves it to `ACTIVE` or `REJECTED`.
+- `chk_account_status`: only the five statuses of the Java enum `AccountStatus` (stored with `@Enumerated(EnumType.STRING)`). An account the admin opens starts as `ACTIVE`. A customer's account request starts as `PENDING_APPROVAL`, and an admin moves it to `ACTIVE` or `REJECTED`. The admin can also set `INACTIVE` or `FROZEN`. Only `ACTIVE` accounts can make transactions.
 - `idx_account_customer_id`: "accounts of a customer" lookups.
 - `idx_account_status`: the admin approval queue.
 
@@ -191,7 +197,7 @@ CREATE TABLE IF NOT EXISTS transactions (
 | Column | Type | Null | Key | Default | Description |
 |---|---|---|---|---|---|
 | id | BIGINT | NO | PK | auto_increment | Internal row ID (used by the log tables) |
-| transaction_id | VARCHAR(64) | NO | UNIQUE | | Business ID and idempotency key, e.g. `TRF-…` |
+| transaction_id | VARCHAR(64) | NO | UNIQUE | | Business ID and idempotency key. Sent by the client, or else generated as `DEP-`, `WDR-` or `TRF-` + 12 hex characters (e.g. `TRF-1A2B3C4D5E6F`) |
 | type | VARCHAR(20) | NO | INDEX (type, status, created_at) | | `DEPOSIT`, `WITHDRAWAL` or `TRANSFER` |
 | amount | DECIMAL(19,2) | NO | | | Amount, must be greater than 0 |
 | source_account_id | BIGINT | YES | FK → account, INDEX | NULL | Account debited (NULL for deposit) |
@@ -202,7 +208,8 @@ CREATE TABLE IF NOT EXISTS transactions (
 **Constraints and indexes**
 - `transaction_id` UNIQUE: the same request can never be stored twice (idempotency backstop).
 - `fk_tx_source_account`, `fk_tx_destination_account`: the referenced accounts must exist.
-- `chk_tx_amount`, `chk_tx_type`, `chk_tx_status`: valid amount, type (`TransactionType`) and status (`TransactionStatus`).
+- `chk_tx_amount`, `chk_tx_type`, `chk_tx_status`: valid amount, type (`TransactionType`) and status (`TransactionStatus`). The service saves only `SUCCESS` and `REJECTED` rows today. `FAILED` exists in the enum, but it appears only in log lines.
+- Rows whose `transaction_id` starts with `PERF-` are performance-benchmark data. The admin ledger hides them, and the benchmark deletes them after its run.
 - `idx_tx_source_account`, `idx_tx_dest_account`: "transactions of an account" lookups and per-account reports.
 - `idx_tx_created_at`: ledger ordered by newest first and date-range filters.
 - `idx_tx_type_status_date`: the daily-by-type report.
@@ -312,9 +319,10 @@ SHOW CREATE TABLE failed_transaction\G
 
 ## 5. How the application uses the database
 
-- Connection settings are in `banking-transaction-system/src/main/resources/application.properties` (`jdbc:mysql://localhost:3306/banking_transaction_db`, HikariCP pool size 30).
-- `spring.jpa.hibernate.ddl-auto=update`: Hibernate only adds missing columns; it never drops old ones. `SchemaMigrationRunner` widens `account.status` to `VARCHAR(30)` on older databases at startup.
-- Every money movement runs in one `@Transactional` boundary in `TransactionService`, and the account rows are locked with `SELECT … FOR UPDATE` before the balance is read.
+- Connection settings are in `banking-transaction-system/src/main/resources/application.properties` (`jdbc:mysql://localhost:3306/banking_transaction_db`, HikariCP pool size 30, minimum idle 5). The DB username and password come from `DB_USERNAME` / `DB_PASSWORD` in `local.properties` (gitignored; copy `local.properties.example`) or from environment variables. The app runs on port `8888`.
+- `spring.jpa.hibernate.ddl-auto=update`: Hibernate only adds missing tables and columns. It never drops anything, and it does not add `CHECK` constraints.
+- `SchemaMigrationRunner` runs `ALTER TABLE account MODIFY COLUMN status VARCHAR(30) NOT NULL` at every startup, so older databases can store `PENDING_APPROVAL`. Side effect: this removes the column's `DEFAULT 'ACTIVE'` in MySQL. That is harmless because the application always sets `status` itself, but a manual `INSERT` into `account` must give a `status` (as `seed.sql` does).
+- Every money movement runs in one `@Transactional` boundary in `TransactionService`, and the account rows are locked with `SELECT … FOR UPDATE` (`AccountRepository.findByAccountIdForUpdate`, `PESSIMISTIC_WRITE`) before the balance is read. A transfer always locks the lower `account_id` first, so two opposite transfers (A→B and B→A) cannot deadlock.
   - **Success:** the balance update, the `transactions` row (`SUCCESS`) and a `transaction_audit` row are committed together.
   - **Rejection:** no balance changes. The `transactions` row (`REJECTED`), its `failed_transaction` row and a `transaction_audit` row are committed together, so the failure stays on record in the ledger, the audit trail and the failed-transactions report.
 

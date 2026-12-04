@@ -17,6 +17,10 @@ import com.example.banking_transaction_system.enums.UserRole;
 import com.example.banking_transaction_system.repository.AppUserRepository;
 import com.example.banking_transaction_system.repository.CustomerRepository;
 
+/**
+ * Business logic for user registration and current-user details.
+ * Signup creates both a Customer profile and a linked login user (AppUser) in one DB transaction.
+ */
 @Service
 public class AuthService {
 
@@ -34,9 +38,14 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    /**
+     * Registers a new customer user. Email/phone must be unique.
+     * If any step fails, the whole signup is rolled back (@Transactional).
+     */
     @Transactional
     public AuthResponse signup(SignupRequest request) {
 
+        // Normalise input (email stored in lower case)
         String name = request.fullName().trim();
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         String phone = request.phone().trim();
@@ -95,6 +104,7 @@ public class AuthService {
         );
     }
 
+    // Builds the response for the currently logged-in user
     @Transactional(readOnly = true)
     public AuthResponse currentUser(AppUser user) {
 

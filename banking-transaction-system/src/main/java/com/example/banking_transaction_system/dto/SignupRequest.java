@@ -6,6 +6,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Signup request body for a new CUSTOMER user (password 8-72 chars - 72 is the BCrypt limit).
+ */
 public record SignupRequest(
 
     @NotBlank

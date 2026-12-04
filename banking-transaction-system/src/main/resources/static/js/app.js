@@ -1,6 +1,12 @@
+/**
+ * app.js - main controller of the admin dashboard (index.html).
+ * Handles sidebar navigation between page sections, shared UI helpers
+ * (window.BankCore), the profile menu/logout and the admin login check.
+ */
 
 (() => {
 
+    // Page id -> title shown in the header
     const pageNames = {
         dashboard: "Dashboard",
         customers: "Customers",
@@ -15,6 +21,10 @@
         performance: "Performance Testing"
     };
 
+    /**
+     * Shows the selected page section, highlights its nav link, updates the title
+     * and fires a "bankcore:pagechange" event so page scripts can load their data.
+     */
     function goToPage(page) {
 
         if (!pageNames[page]) return;
@@ -46,6 +56,7 @@
         );
     }
 
+    // Any element with data-page="..." acts as a navigation link
     document.addEventListener("click", event => {
 
         const link = event.target.closest("[data-page]");
@@ -56,21 +67,25 @@
         }
     });
 
+    // Mobile: open/close the sidebar
     document.getElementById("mobile-menu").addEventListener(
         "click", () => {
             document.getElementById("sidebar").classList.toggle("open");
         }
     );
 
+    // Show today's date in the header
     document.getElementById("current-date").textContent =
         new Intl.DateTimeFormat("en-IN", {
             dateStyle: "medium"
         }).format(new Date());
 
+    // Shared helpers used by all other page scripts
     window.BankCore = {
 
         goToPage,
 
+        // Escapes HTML special characters to prevent XSS when inserting data into innerHTML
         esc(value) {
             return String(value ?? "").replace(/[&<>"']/g, char => ({
                 "&": "&amp;",
@@ -81,6 +96,7 @@
             })[char]);
         },
 
+        // Formats a number as Indian Rupees, e.g. ₹1,500.00
         money(value) {
             const amount = Number(value);
 
@@ -92,6 +108,7 @@
             }).format(amount);
         },
 
+        // Returns a coloured status badge (HTML) for a status value
         status(value) {
 
             const status = String(value || "UNKNOWN").toLowerCase();
@@ -114,6 +131,7 @@
             </span>`;
         },
 
+        // Normalises different API response shapes (array, {content}, {data}, {records}) into an array
         rows(response) {
 
             if (Array.isArray(response)) return response;
@@ -133,6 +151,7 @@
             return [];
         },
 
+        // Shows a temporary notification message for 3.5 seconds
         toast(message) {
 
             const toast = document.createElement("div");
@@ -146,6 +165,7 @@
         }
     };
 
+    // Profile dropdown menu: toggle on click, close when clicking outside
     const profileMenu = document.getElementById("user-profile-menu");
     const logoutBtn = document.getElementById("admin-logout-button");
 
@@ -162,6 +182,7 @@
         });
     }
 
+    // Logout button: calls the logout API and redirects to the login page
     if (logoutBtn) {
         logoutBtn.addEventListener("click", async () => {
             logoutBtn.disabled = true;
@@ -175,6 +196,7 @@
         });
     }
 
+    // On load: check the logged-in user; non-admins go to the customer portal, guests go to login
     (async function initCurrentUser() {
         try {
             const user = await Api.get(API_CONFIG.endpoints.auth.me);
@@ -200,6 +222,7 @@
         }
     })();
 
+    // Open the dashboard page by default
     goToPage("dashboard");
 
 })();

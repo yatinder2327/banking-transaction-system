@@ -1,7 +1,13 @@
+/**
+ * account.js - "Accounts" page of the admin dashboard.
+ * Lists all accounts, lets the admin approve/reject account requests,
+ * freeze/activate accounts and open a new account for a customer.
+ */
 (() => {
 
     const container = document.getElementById("account-content");
 
+    // Build the page layout (accounts table + "open account" form) inside #account-content
     container.innerHTML = `
 
         <div class="panel">
@@ -89,6 +95,7 @@
     `;
 
 
+    // Returns the action buttons for a row based on the account status
     function renderActions(account) {
         if (account.status === "PENDING_APPROVAL") {
             return `
@@ -118,6 +125,7 @@
     }
 
 
+    // Loads all accounts from the API and fills the table
     async function loadAccounts() {
 
         const tbody = document.getElementById("account-rows");
@@ -161,6 +169,7 @@
     }
 
 
+    // One click handler for all row buttons (event delegation) - calls the matching API by data-action
     document.getElementById("account-rows").addEventListener("click", async event => {
         const btn = event.target.closest("[data-action]");
         if (!btn) return;
@@ -191,10 +200,12 @@
     });
 
 
+    // Refresh button reloads the table
     document.getElementById("load-accounts").onclick =
         loadAccounts;
 
 
+    // "Open account" form: sends customerId (and optional account number) to the API
     document.getElementById("account-form").addEventListener(
         "submit",
         async event => {
@@ -209,6 +220,7 @@
                 new FormData(form).entries()
             );
 
+            // customerId must be a number; empty account number is removed so the server generates one
             data.customerId = Number(data.customerId);
             if (!data.accountNumber || !data.accountNumber.trim()) {
                 delete data.accountNumber;
@@ -240,6 +252,7 @@
     );
 
 
+    // Load data when the user opens the Accounts page
     window.addEventListener("bankcore:pagechange", event => {
 
         if (event.detail.page === "accounts") {

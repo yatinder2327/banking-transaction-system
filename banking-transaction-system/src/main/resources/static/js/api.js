@@ -1,4 +1,9 @@
 
+/**
+ * api.js - shared HTTP helper for the admin dashboard.
+ * API_CONFIG holds all backend endpoint URLs; Api wraps fetch() with
+ * JSON handling, session cookies and the CSRF token required by Spring Security.
+ */
 const API_CONFIG = {
     baseUrl: "",
 
@@ -35,8 +40,10 @@ const API_CONFIG = {
     }
 };
 
+// Small wrapper around fetch used by every page script
 const Api = {
 
+    // Fetches a fresh CSRF token from the backend (needed for POST/PUT/DELETE requests)
     async csrfToken() {
 
         const response = await fetch(
@@ -55,6 +62,11 @@ const Api = {
         return data.token;
     },
 
+    /**
+     * Generic request: sets JSON headers, adds the CSRF header for state-changing
+     * methods, sends cookies, parses the JSON response and throws an Error with the
+     * server's message when the response is not OK.
+     */
     async request(path, options = {}) {
 
         const method = (options.method || "GET").toUpperCase();
@@ -67,6 +79,7 @@ const Api = {
             ...options.headers
         };
 
+        // Only non-GET style requests need the CSRF token
         if (!["GET", "HEAD", "OPTIONS", "TRACE"].includes(method)) {
             headers["X-XSRF-TOKEN"] = await this.csrfToken();
         }
@@ -78,6 +91,7 @@ const Api = {
             credentials: "same-origin"
         });
 
+        // Read body as text first so that empty or non-JSON responses do not crash JSON.parse
         const raw = await response.text();
 
         let data = null;
@@ -88,6 +102,7 @@ const Api = {
             data = raw;
         }
 
+        // Turn HTTP errors into a readable Error message (401 = session expired / not logged in)
         if (!response.ok) {
 
             if (response.status === 401) {
@@ -105,6 +120,7 @@ const Api = {
         return data;
     },
 
+    // Shortcut helpers for GET / POST (JSON body) / DELETE
     get(path) {
         return this.request(path);
     },

@@ -4,6 +4,11 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+/**
+ * Small startup migration: makes sure the account.status column is a
+ * VARCHAR(30) so it can store every AccountStatus enum value
+ * (e.g. PENDING_APPROVAL, REJECTED) on databases created with an older schema.
+ */
 @Component
 public class SchemaMigrationRunner implements CommandLineRunner {
 

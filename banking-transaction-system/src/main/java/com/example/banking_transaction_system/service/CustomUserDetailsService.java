@@ -8,6 +8,10 @@ import org.springframework.stereotype.Service;
 
 import com.example.banking_transaction_system.repository.AppUserRepository;
 
+/**
+ * Used by Spring Security during login to load a user by email.
+ * The returned AppUser (UserDetails) contains the hashed password and role.
+ */
 @Service
 public class CustomUserDetailsService implements UserDetailsService {
 

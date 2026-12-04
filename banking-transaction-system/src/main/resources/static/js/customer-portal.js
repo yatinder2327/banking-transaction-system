@@ -1,5 +1,12 @@
+/**
+ * customer-portal.js - logic for the customer self-service portal (customer-home.html).
+ * Customers can view their accounts and balances, request a new account,
+ * deposit / withdraw / transfer from their ACTIVE accounts and see their transaction history.
+ * All calls go to the /api/me/** endpoints, which only work on the customer's own data.
+ */
 (() => {
 
+    // Page id -> title shown in the header
     const pageNames = {
         dashboard: "Dashboard",
         accounts: "My Accounts",
@@ -10,13 +17,16 @@
         transactions: "Transaction History"
     };
 
+    // Latest data from the API, reused by dropdowns, preview cards and filters
     let cachedAccounts = [];
     let cachedTransactions = [];
 
+    // Escapes HTML special characters to prevent XSS
     const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     })[c]);
 
+    // Formats a number as Indian Rupees
     const money = value => {
         const n = Number(value);
         return Number.isFinite(n)
@@ -24,6 +34,7 @@
             : "—";
     };
 
+    // Returns a coloured status badge (HTML) for a status value
     const statusPill = value => {
         const s = String(value || "UNKNOWN").toLowerCase();
         const map = {
@@ -39,6 +50,7 @@
         return `<span class="status-pill ${map[s] || ""}">${esc(s.toUpperCase())}</span>`;
     };
 
+    // Shows a temporary notification message for 3.5 seconds
     function toast(message) {
         const el = document.createElement("div");
         el.className = "app-toast";
@@ -47,6 +59,7 @@
         setTimeout(() => el.remove(), 3500);
     }
 
+    // Shows the selected page section, highlights its nav link and updates the title
     function goToPage(page) {
         if (!pageNames[page]) return;
 
@@ -67,6 +80,7 @@
         document.getElementById("sidebar").classList.remove("open");
     }
 
+    // Global click handler: navigation links and quick amount chips (fill the amount input)
     document.addEventListener("click", event => {
         const link = event.target.closest("[data-page]");
         if (link) {
@@ -85,13 +99,16 @@
         }
     });
 
+    // Mobile: open/close the sidebar
     document.getElementById("mobile-menu").addEventListener("click", () => {
         document.getElementById("sidebar").classList.toggle("open");
     });
 
+    // Show today's date in the header
     document.getElementById("current-date").textContent =
         new Intl.DateTimeFormat("en-IN", { dateStyle: "medium" }).format(new Date());
 
+    // Profile dropdown menu and logout
     const profileMenu = document.getElementById("user-profile-menu");
     const logoutBtn = document.getElementById("logout-button");
 
@@ -117,6 +134,7 @@
         }
     });
 
+    // Updates the small card that shows the balance of the account selected in a form
     function updatePreviewCard(selectEl) {
         const previewId = selectEl.dataset.preview;
         if (!previewId) return;
@@ -138,6 +156,7 @@
         sel.addEventListener("change", () => updatePreviewCard(sel));
     });
 
+    // Loads the logged-in user; redirects admins to the admin dashboard and fills the profile info
     async function loadProfile() {
         const user = await Api.get(API_CONFIG.endpoints.auth.me);
         if (user.role !== "CUSTOMER") {
@@ -157,6 +176,11 @@
         return user;
     }
 
+    /**
+     * Loads the customer's accounts and updates: summary stats, account cards, accounts table,
+     * and the account dropdowns of all forms. If there is no ACTIVE account, the transaction
+     * forms are hidden and a message explains why (pending approval or no account yet).
+     */
     async function loadAccounts() {
         const tbody = document.getElementById("my-accounts-rows");
         const cardsContainer = document.getElementById("my-account-cards");
@@ -168,6 +192,7 @@
             const pendingAccounts = accounts.filter(a => a.status === "PENDING_APPROVAL");
             const rejectedAccounts = accounts.filter(a => a.status === "REJECTED");
 
+            // Total balance counts only ACTIVE accounts
             const totalBalance = activeAccounts.reduce(
                 (sum, a) => sum + Number(a.balance || 0), 0
             );
@@ -212,6 +237,7 @@
             const banners = document.querySelectorAll(".service-gate-banner");
             const forms = document.querySelectorAll(".service-form");
 
+            // At least one ACTIVE account: show forms and fill the account dropdowns (keep previous selection)
             if (activeAccounts.length > 0) {
                 dashAlert.hidden = true;
                 banners.forEach(b => { b.hidden = true; });
@@ -226,6 +252,7 @@
                     }
                     updatePreviewCard(select);
                 });
+            // No ACTIVE account: hide forms and show the reason
             } else {
                 const msg = pendingAccounts.length > 0
                     ? "Your account request is pending Admin approval. Banking services will unlock once approved."
@@ -250,6 +277,7 @@
         return `${esc(number || "")} <small>(#${esc(id)})</small>`;
     }
 
+    // Renders the full history table (with type filter) and the 6 most recent transactions on the dashboard
     function renderTransactionTable() {
         const fullBody = document.getElementById("my-tx-rows");
         const recentBody = document.getElementById("recent-tx-rows");
@@ -279,6 +307,7 @@
         recentBody.innerHTML = renderRows(cachedTransactions.slice(0, 6));
     }
 
+    // Loads the customer's transactions and updates the "successful transactions" counter
     async function loadTransactions() {
         try {
             const txs = await Api.get("/api/me/transactions");
@@ -293,8 +322,10 @@
         }
     }
 
+    // Re-render the history table when the type filter changes
     document.getElementById("tx-type-filter").addEventListener("change", renderTransactionTable);
 
+    // "Request Account" button: asks the server to create a new PENDING account
     document.getElementById("request-account-btn").addEventListener("click", async () => {
         const msg = document.getElementById("account-request-msg");
         try {
@@ -319,6 +350,11 @@
         return `${prefix}-${date}-${rand}`;
     }
 
+    /**
+     * Connects a transaction form (deposit / withdraw / transfer) to its API endpoint.
+     * Adds a hidden transactionId field, converts values to numbers, shows the result
+     * and refreshes accounts + transactions after each request.
+     */
     function bindTxForm(formId, endpoint, resultId, label, prefix) {
         const formEl = document.getElementById(formId);
 
@@ -363,13 +399,16 @@
         });
     }
 
+    // Wire up the three customer transaction forms
     bindTxForm("cust-deposit-form", "/api/me/deposit", "cust-deposit-result", "Deposit", "DEP");
     bindTxForm("cust-withdraw-form", "/api/me/withdraw", "cust-withdraw-result", "Withdrawal", "WDL");
     bindTxForm("cust-transfer-form", "/api/me/transfer", "cust-transfer-result", "Transfer", "TRF");
 
+    // Refresh buttons
     document.getElementById("refresh-accounts-btn").addEventListener("click", loadAccounts);
     document.getElementById("refresh-tx-btn").addEventListener("click", loadTransactions);
 
+    // On page load: check the user, then load accounts and transactions; go to login if not logged in
     document.addEventListener("DOMContentLoaded", async () => {
         try {
             const user = await loadProfile();

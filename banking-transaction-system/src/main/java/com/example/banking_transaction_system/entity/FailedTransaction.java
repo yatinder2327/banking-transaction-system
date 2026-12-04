@@ -5,6 +5,10 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
+/**
+ * JPA entity for the "failed_transaction" table.
+ * Stores why a transaction failed (category + reason) - one row per failed transaction.
+ */
 @Entity
 @Table(name = "failed_transaction")
 public class FailedTransaction {
@@ -20,11 +24,13 @@ public class FailedTransaction {
                 unique = true)
     private BankTransaction transaction;
 
+    // Short error type, e.g. INSUFFICIENT_BALANCE, ACCOUNT_INACTIVE, INVALID_TRANSACTION
     @Column(name = "error_category",
             nullable = false,
             length = 50)
     private String errorCategory;
 
+    // Human readable failure message
     @Column(nullable = false, length = 500)
     private String reason;
 

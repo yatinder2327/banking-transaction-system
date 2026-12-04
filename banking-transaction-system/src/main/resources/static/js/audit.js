@@ -1,8 +1,14 @@
 
+/**
+ * audit.js - "Audit Trail" page of the admin dashboard.
+ * Shows transaction audit records (thread, operation, result, duration)
+ * and lets the admin delete benchmark (PERF-*) test data.
+ */
 (() => {
 
     const container = document.getElementById("audit-content");
 
+    // Build the page layout (table + buttons) inside #audit-content
     container.innerHTML = `
 
         <div class="panel">
@@ -55,6 +61,7 @@
     `;
 
 
+    // Loads audit records from the API and fills the table
     async function loadAudit() {
 
         const tbody = document.getElementById("audit-rows");
@@ -116,8 +123,10 @@
     }
 
 
+    // Refresh button reloads the table
     document.getElementById("load-audit").onclick = loadAudit;
 
+    // "Clear benchmark" button: after confirmation, deletes PERF-* data on the server and reloads
     document.getElementById("clear-benchmark-audit").onclick = async () => {
         if (!confirm("Delete all performance benchmark (PERF-*) audit and transaction records?")) {
             return;
@@ -136,6 +145,7 @@
     };
 
 
+    // Load data when the user opens the Audit Trail page
     window.addEventListener("bankcore:pagechange", event => {
 
         if (event.detail.page === "audit") {

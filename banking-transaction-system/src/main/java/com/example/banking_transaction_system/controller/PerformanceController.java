@@ -33,6 +33,12 @@ import com.example.banking_transaction_system.repository.AccountRepository;
 import com.example.banking_transaction_system.repository.CustomerRepository;
 import com.example.banking_transaction_system.service.TransactionService;
 
+/**
+ * Admin REST API to run load/performance benchmarks (/api/performance).
+ * A benchmark fires N deposits on a temporary demo account using a thread pool
+ * of M workers, then measures total time and TPS (transactions per second).
+ * All benchmark data is deleted again after the run.
+ */
 @RestController
 @RequestMapping("/api/performance")
 public class PerformanceController {
@@ -44,6 +50,7 @@ public class PerformanceController {
     private final TransactionService transactionService;
     private final JdbcTemplate jdbcTemplate;
     private final TransactionTemplate transactionTemplate;
+    // Running/finished benchmark jobs, keyed by job id (thread-safe map)
     private final Map<String, BenchmarkJob> jobs = new ConcurrentHashMap<>();
 
     public PerformanceController(
@@ -60,8 +67,10 @@ public class PerformanceController {
         this.transactionTemplate = transactionTemplate;
     }
 
+    // Input: how many transactions to run and how many parallel worker threads to use
     public record BenchmarkRequest(int transactionCount, int workerCount) {}
 
+    // Result of a synchronous benchmark run
     public record BenchmarkResponse(
         long totalTimeMs,
         int successfulTransactions,
@@ -69,11 +78,13 @@ public class PerformanceController {
         double tps
     ) {}
 
+    // Returned immediately when an async benchmark job is started
     public record BenchmarkStartResponse(
         String jobId,
         int totalTransactions
     ) {}
 
+    // Live progress of a benchmark job (polled by the UI)
     public record BenchmarkStatusResponse(
         String jobId,
         String status,
@@ -88,6 +99,11 @@ public class PerformanceController {
         String errorMessage
     ) {}
 
+    /**
+     * In-memory state of one benchmark job.
+     * Counters are AtomicInteger and status fields are volatile because
+     * they are updated by worker threads and read by the HTTP status endpoint.
+     */
     private static final class BenchmarkJob {
         final String jobId;
         final int workerCount;
@@ -107,6 +123,7 @@ public class PerformanceController {
             this.totalTransactions = totalTransactions;
         }
 
+        // Builds a progress snapshot; while RUNNING, time and TPS are calculated live
         BenchmarkStatusResponse toResponse() {
             int comp = completed.get();
             long elapsedMs = "RUNNING".equals(status)
@@ -133,10 +150,12 @@ public class PerformanceController {
         }
     }
 
+    // POST /api/performance/start - starts a benchmark in a background thread and returns a job id (HTTP 202)
     @PostMapping("/start")
     public ResponseEntity<BenchmarkStartResponse> startBenchmark(
             @RequestBody BenchmarkRequest request) {
 
+        // Limit inputs: 1..100000 transactions and 1..32 worker threads
         int count = Math.max(1, Math.min(request.transactionCount(), 100_000));
         int workers = Math.max(1, Math.min(request.workerCount(), 32));
         String jobId = UUID.randomUUID().toString().substring(0, 8);
@@ -151,6 +170,7 @@ public class PerformanceController {
         return ResponseEntity.accepted().body(new BenchmarkStartResponse(jobId, count));
     }
 
+    // GET /api/performance/status/{jobId} - current progress of a running/finished benchmark
     @GetMapping("/status/{jobId}")
     public ResponseEntity<BenchmarkStatusResponse> getBenchmarkStatus(@PathVariable String jobId) {
         BenchmarkJob job = jobs.get(jobId);
@@ -160,6 +180,7 @@ public class PerformanceController {
         return ResponseEntity.ok(job.toResponse());
     }
 
+    // POST /api/performance/run - runs a benchmark synchronously and returns the final result
     @PostMapping("/run")
     public ResponseEntity<BenchmarkResponse> runBenchmark(
             @RequestBody BenchmarkRequest request) {
@@ -179,17 +200,24 @@ public class PerformanceController {
         ));
     }
 
+    /**
+     * Core benchmark logic: creates a temporary account, submits {@code count}
+     * deposit tasks to a fixed thread pool, waits for all of them using a
+     * CountDownLatch, calculates time/TPS and finally cleans up the test data.
+     */
     private void executeJob(BenchmarkJob job, int count, int workers) {
         String tag = job.jobId.toUpperCase();
         String demoEmail = "bench-" + tag.toLowerCase() + "@bankcore.internal";
         String demoAccNumber = "DEMO" + tag;
         String runPrefix = "PERF-" + tag + "-";
 
+        // Temporary account used only for this run
         Long demoAccountId = createEphemeralDemoAccount(demoEmail, demoAccNumber).getAccountId();
         ExecutorService pool = Executors.newFixedThreadPool(workers);
         CountDownLatch latch = new CountDownLatch(count);
 
         try {
+            // Each task deposits 1.00 with a unique transaction id (PERF-<job>-<index>)
             for (int i = 0; i < count; i++) {
                 final int idx = i;
                 pool.submit(() -> {
@@ -214,6 +242,7 @@ public class PerformanceController {
                 });
             }
 
+            // Wait until every task has finished, then compute total time and TPS
             latch.await();
             job.totalTimeMs = Math.max(1L, (System.nanoTime() - job.startNanos) / 1_000_000L);
             job.tps = Math.round((count * 1000.0 / job.totalTimeMs) * 100.0) / 100.0;
@@ -230,6 +259,7 @@ public class PerformanceController {
         }
     }
 
+    // Creates a temporary customer + ACTIVE account for the benchmark inside one DB transaction
     private Account createEphemeralDemoAccount(String email, String accountNumber) {
         return transactionTemplate.execute(status -> {
             Customer c = new Customer();
@@ -247,6 +277,11 @@ public class PerformanceController {
         });
     }
 
+    /**
+     * Deletes everything created by a benchmark run (audits, failed records,
+     * transactions, account and customer) in child-to-parent order because of foreign keys.
+     * Errors are only logged so that cleanup problems do not fail the benchmark.
+     */
     private void cleanupEphemeralRun(String runPrefix, String accountNumber, String email) {
         try {
             transactionTemplate.executeWithoutResult(status -> {

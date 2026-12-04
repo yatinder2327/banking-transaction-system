@@ -5,6 +5,10 @@ import java.math.BigDecimal;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+/**
+ * Request body for deposit or withdraw.
+ * transactionId is optional; when given it is used as an idempotency key to block duplicate requests.
+ */
 public record TransactionRequest(
     @NotNull(message = "Account Id is required")
     @Positive(message = "Account Id must be Positive")

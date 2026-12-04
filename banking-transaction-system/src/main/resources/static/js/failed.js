@@ -1,8 +1,13 @@
 
+/**
+ * failed.js - "Failed Transactions" page of the admin dashboard.
+ * Shows failed/rejected transactions with their reason and error category.
+ */
 (() => {
 
     const container = document.getElementById("failed-content");
 
+    // Build the page layout (table) inside #failed-content
     container.innerHTML = `
 
         <div class="panel">
@@ -49,6 +54,7 @@
     `;
 
 
+    // Loads failed transaction records from the API and fills the table
     async function loadFailedTransactions() {
 
         const tbody = document.getElementById("failed-rows");
@@ -108,10 +114,12 @@
     }
 
 
+    // Refresh button reloads the table
     document.getElementById("load-failed").onclick =
         loadFailedTransactions;
 
 
+    // Load data when the user opens the Failed Transactions page
     window.addEventListener("bankcore:pagechange", event => {
 
         if (event.detail.page === "failed") {

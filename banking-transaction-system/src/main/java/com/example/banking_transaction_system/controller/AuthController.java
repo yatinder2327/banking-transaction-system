@@ -27,6 +27,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 
+/**
+ * Authentication REST API (/api/auth): CSRF token, signup, login, current user and logout.
+ * Login is session based - after successful authentication the SecurityContext
+ * is saved in the HTTP session so later requests are recognised.
+ */
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
@@ -45,11 +50,13 @@ public class AuthController {
         this.securityContextRepository = securityContextRepository;
     }
 
+    // GET /api/auth/csrf - returns a CSRF token; also makes sure the XSRF-TOKEN cookie is set
     @GetMapping("/csrf")
     public Map<String, String> csrf(CsrfToken csrfToken) {
         return Map.of("token", csrfToken.getToken());
     }
 
+    // POST /api/auth/signup - registers a new CUSTOMER user
     @PostMapping("/signup")
     public ResponseEntity<AuthResponse> signup(
             @Valid @RequestBody SignupRequest request) {
@@ -59,6 +66,7 @@ public class AuthController {
                 .body(authService.signup(request));
     }
 
+    // POST /api/auth/login - validates email/password and starts a logged-in session
     @PostMapping("/login")
     public AuthResponse login(
             @Valid @RequestBody LoginRequest request,
@@ -67,6 +75,7 @@ public class AuthController {
 
         try {
 
+            // Spring Security checks the credentials (via CustomUserDetailsService + BCrypt)
             Authentication authentication =
                 authenticationManager.authenticate(
                     new UsernamePasswordAuthenticationToken(
@@ -75,6 +84,7 @@ public class AuthController {
                     )
                 );
 
+            // Store the authenticated user in a new SecurityContext ...
             SecurityContext context =
                     SecurityContextHolder.createEmptyContext();
 
@@ -82,6 +92,7 @@ public class AuthController {
 
             SecurityContextHolder.setContext(context);
 
+            // ... and persist it in the HTTP session so the user stays logged in
             securityContextRepository.saveContext(
                 context,
                 servletRequest,
@@ -92,6 +103,7 @@ public class AuthController {
 
             return authService.currentUser(user);
 
+        // Wrong email/password -> 401 Unauthorized
         } catch (BadCredentialsException exception) {
 
             throw new ResponseStatusException(
@@ -101,6 +113,7 @@ public class AuthController {
         }
     }
 
+    // GET /api/auth/me - details of the currently logged-in user (used by the UI to check role)
     @GetMapping("/me")
     public AuthResponse me(Authentication authentication) {
 
@@ -109,6 +122,7 @@ public class AuthController {
         return authService.currentUser(user);
     }
 
+    // POST /api/auth/logout - invalidates the session and clears the security context
     @PostMapping("/logout")
     public ResponseEntity<Map<String, String>> logout(
             HttpServletRequest request,

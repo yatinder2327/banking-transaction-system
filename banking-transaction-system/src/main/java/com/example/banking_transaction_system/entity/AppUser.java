@@ -13,6 +13,11 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import com.example.banking_transaction_system.enums.UserRole;
 
+/**
+ * JPA entity for the "app_user" table - a login user of the system.
+ * Implements Spring Security's UserDetails so it can be used directly for authentication.
+ * A CUSTOMER user is linked one-to-one with a Customer profile; an ADMIN usually has none.
+ */
 @Entity
 @Table(name = "app_user")
 public class AppUser implements UserDetails {
@@ -27,6 +32,7 @@ public class AppUser implements UserDetails {
     @Column(nullable = false, unique = true, length = 150)
     private String email;
 
+    // BCrypt hashed password (never plain text)
     @Column(nullable = false, length = 100)
     private String password;
 
@@ -34,6 +40,7 @@ public class AppUser implements UserDetails {
     @Column(nullable = false, length = 20)
     private UserRole role;
 
+    // Linked banking customer profile (null for admin users)
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "customer_id", unique = true)
     private Customer customer;
@@ -47,6 +54,7 @@ public class AppUser implements UserDetails {
     public AppUser() {
     }
 
+    // Default values on insert: created time and CUSTOMER role
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
@@ -58,6 +66,7 @@ public class AppUser implements UserDetails {
         }
     }
 
+    // Spring Security role, e.g. "ROLE_ADMIN" or "ROLE_CUSTOMER" (used by hasRole checks)
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(
@@ -65,6 +74,7 @@ public class AppUser implements UserDetails {
         );
     }
 
+    // Email is used as the username for login
     @Override
     public String getUsername() {
         return email;
@@ -75,6 +85,7 @@ public class AppUser implements UserDetails {
         return password;
     }
 
+    // Account expiry / locking / credential expiry are not used, so they always return true
     @Override
     public boolean isAccountNonExpired() {
         return true;

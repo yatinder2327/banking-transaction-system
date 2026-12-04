@@ -5,6 +5,9 @@ import java.math.BigDecimal;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 
+/**
+ * Request body for a transfer between two accounts (transactionId is an optional idempotency key).
+ */
 public record TransferRequest(
     @NotNull(message = "Source account id is required")
     @Positive (message = "Source account id must be positive")

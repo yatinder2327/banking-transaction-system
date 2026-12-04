@@ -13,11 +13,17 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import jakarta.servlet.http.HttpServletRequest;
 
+/**
+ * Central error handler for all REST controllers.
+ * Converts custom exceptions and validation errors into one consistent
+ * JSON error format (ErrorResponse) with the right HTTP status, and logs them.
+ */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
+    // Standard JSON body returned for every handled error
     public record ErrorResponse(
         LocalDateTime timestamp,
         int status,
@@ -27,6 +33,7 @@ public class GlobalExceptionHandler {
         String path
     ) {}
 
+    // Account not found -> 404
     @ExceptionHandler(AccountNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleAccountNotFound(
             AccountNotFoundException ex, HttpServletRequest request) {
@@ -35,6 +42,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ex.getErrorCategory(), ex.getMessage(), request);
     }
 
+    // Same transaction id sent again -> 409 Conflict
     @ExceptionHandler(DuplicateTransactionException.class)
     public ResponseEntity<ErrorResponse> handleDuplicateTransaction(
             DuplicateTransactionException ex, HttpServletRequest request) {
@@ -43,6 +51,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ex.getErrorCategory(), ex.getMessage(), request);
     }
 
+    // Not enough balance -> 400
     @ExceptionHandler(InsufficientBalanceException.class)
     public ResponseEntity<ErrorResponse> handleInsufficientBalance(
             InsufficientBalanceException ex, HttpServletRequest request) {
@@ -51,6 +60,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ex.getErrorCategory(), ex.getMessage(), request);
     }
 
+    // Business rule violation -> 400
     @ExceptionHandler(InvalidTransactionException.class)
     public ResponseEntity<ErrorResponse> handleInvalidTransaction(
             InvalidTransactionException ex, HttpServletRequest request) {
@@ -59,6 +69,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ex.getErrorCategory(), ex.getMessage(), request);
     }
 
+    // @Valid request body failed -> 400 with all field errors joined, e.g. "amount: Amount is required"
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ErrorResponse> handleValidation(
             MethodArgumentNotValidException ex, HttpServletRequest request) {
@@ -70,6 +81,7 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR", message, request);
     }
 
+    // Helper that builds the ErrorResponse with current time and request path
     private ResponseEntity<ErrorResponse> build(
             HttpStatus status, String category, String message, HttpServletRequest request) {
         return ResponseEntity.status(status).body(new ErrorResponse(

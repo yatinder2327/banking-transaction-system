@@ -5,6 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+/**
+ * Request body to create a customer; validation rules for name, email and phone are applied by @Valid.
+ */
 public record CreateCustomerRequest(
     @NotBlank (message = "Customer name is required")
     @Size(max=100,message="Name cannot exceed 100 characters")

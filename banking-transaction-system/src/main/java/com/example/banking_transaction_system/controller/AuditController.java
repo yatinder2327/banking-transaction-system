@@ -1,6 +1,7 @@
 package com.example.banking_transaction_system.controller;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -14,6 +15,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.banking_transaction_system.repository.TransactionAuditRepository;
 
+/**
+ * Admin REST API for the transaction audit trail (/api/audit).
+ * Every transaction step is logged in transaction_audit; this controller
+ * exposes those records and can clean up data created by performance benchmarks.
+ */
 @RestController
 @RequestMapping("/api/audit")
 public class AuditController {
@@ -29,6 +35,7 @@ public class AuditController {
         this.jdbcTemplate = jdbcTemplate;
     }
 
+    // Flat response object for one audit row (avoids sending the full JPA entity to the UI)
     public record AuditRecordResponse(
         Long auditId,
         String transactionId,
@@ -36,11 +43,23 @@ public class AuditController {
         String threadName,
         String operation,
         String result,
-        Long durationMs
+        Long durationMs,
+        String errorCategory
     ) {}
 
+    // GET /api/audit - all audit records, newest first
     @GetMapping
     public ResponseEntity<List<AuditRecordResponse>> getAuditRecords() {
+        // Error category is stored in failed_transaction (not in transaction_audit),
+        // so load it once as: transactions.id -> error_category
+        Map<Long, String> errorCategories = new HashMap<>();
+        jdbcTemplate.query(
+            "SELECT transaction_id, error_category FROM failed_transaction",
+            rs -> {
+                errorCategories.put(rs.getLong("transaction_id"), rs.getString("error_category"));
+            }
+        );
+
         List<AuditRecordResponse> records = auditRepository
             .findAllWithTransactionOrderByEventTimestampDesc()
             .stream()
@@ -51,13 +70,20 @@ public class AuditController {
                 a.getThreadName(),
                 a.getOperation(),
                 a.getResult(),
-                a.getDurationMs()
+                a.getDurationMs(),
+                // null for successful transactions -> UI shows "—"
+                errorCategories.get(a.getTransaction().getId())
             ))
             .toList();
 
         return ResponseEntity.ok(records);
     }
 
+    /**
+     * DELETE /api/audit/benchmark - removes benchmark data (transaction ids starting with "PERF-")
+     * along with its audit and failed-transaction rows, and resets the benchmark account balance.
+     * Child rows are deleted first because of foreign keys.
+     */
     @DeleteMapping("/benchmark")
     @Transactional
     public ResponseEntity<Map<String, Integer>> clearBenchmarkAuditTrail() {

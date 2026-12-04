@@ -5,6 +5,7 @@ CREATE DATABASE IF NOT EXISTS banking_transaction_db
 
 USE banking_transaction_db;
 
+-- Bank customers (profile data). Email and phone must be unique.
 CREATE TABLE IF NOT EXISTS customer (
     customer_id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name        VARCHAR(100) NOT NULL,
@@ -30,6 +31,7 @@ CREATE TABLE IF NOT EXISTS app_user (
     CONSTRAINT chk_app_user_role    CHECK (role IN ('ADMIN', 'CUSTOMER'))
 );
 
+-- Bank accounts. Each account belongs to one customer; balance can never go below zero.
 CREATE TABLE IF NOT EXISTS account (
     account_id     BIGINT AUTO_INCREMENT PRIMARY KEY,
     customer_id    BIGINT         NOT NULL,
@@ -42,6 +44,9 @@ CREATE TABLE IF NOT EXISTS account (
     CONSTRAINT chk_account_status  CHECK (status IN ('PENDING_APPROVAL', 'ACTIVE', 'INACTIVE', 'FROZEN', 'REJECTED'))
 );
 
+-- Ledger of all money movements (deposit / withdrawal / transfer).
+-- transaction_id is the unique business id used for idempotency (duplicate request check).
+-- Deposit: only destination set; Withdrawal: only source set; Transfer: both set.
 CREATE TABLE IF NOT EXISTS transactions (
     id                     BIGINT AUTO_INCREMENT PRIMARY KEY,
     transaction_id         VARCHAR(64)    NOT NULL UNIQUE,
@@ -58,6 +63,7 @@ CREATE TABLE IF NOT EXISTS transactions (
     CONSTRAINT chk_tx_status             CHECK (status IN ('SUCCESS', 'FAILED', 'REJECTED'))
 );
 
+-- Audit trail: one row per processing step (thread name, operation, result, duration).
 CREATE TABLE IF NOT EXISTS transaction_audit (
     audit_id        BIGINT AUTO_INCREMENT PRIMARY KEY,
     transaction_id  BIGINT       NOT NULL,
@@ -69,6 +75,7 @@ CREATE TABLE IF NOT EXISTS transaction_audit (
     CONSTRAINT fk_audit_tx FOREIGN KEY (transaction_id) REFERENCES transactions (id)
 );
 
+-- Reason for every failed/rejected transaction (one row per transaction).
 CREATE TABLE IF NOT EXISTS failed_transaction (
     failed_id      BIGINT AUTO_INCREMENT PRIMARY KEY,
     transaction_id BIGINT       NOT NULL UNIQUE,
@@ -79,13 +86,18 @@ CREATE TABLE IF NOT EXISTS failed_transaction (
 );
 
 -- Justified Indexes for High-Volume Workload & Reporting
+-- Fast lookup of a customer's accounts
 CREATE INDEX idx_account_customer_id ON account (customer_id);
 CREATE INDEX idx_account_status      ON account (status);
+-- Date and type/status filters used by reports
 CREATE INDEX idx_tx_created_at       ON transactions (created_at);
 CREATE INDEX idx_tx_type_status_date ON transactions (type, status, created_at);
+-- Find transactions of an account (as source or destination)
 CREATE INDEX idx_tx_source_account   ON transactions (source_account_id);
 CREATE INDEX idx_tx_dest_account     ON transactions (destination_account_id);
+-- Audit lookups by transaction and by time
 CREATE INDEX idx_audit_tx_time       ON transaction_audit (transaction_id, event_timestamp);
 CREATE INDEX idx_audit_timestamp     ON transaction_audit (event_timestamp);
+-- Failed transaction reports by category and date
 CREATE INDEX idx_failed_category     ON failed_transaction (error_category);
 CREATE INDEX idx_failed_created_at   ON failed_transaction (created_at);

@@ -1,6 +1,12 @@
+/**
+ * dashboard.js - admin dashboard overview page.
+ * Loads customers, accounts and transactions in parallel and shows
+ * summary counters plus a small "recent transactions" table.
+ */
 
 (() => {
 
+    // Fetches data and fills the summary cards and recent transactions table
     async function loadDashboard() {
 
         try {
@@ -16,6 +22,7 @@
             const accounts = BankCore.rows(accountsResponse);
             const transactions = BankCore.rows(transactionsResponse);
 
+            // Count transactions by result (REJECTED is counted together with FAILED)
             const successful = transactions.filter(
                 transaction => transaction.status === "SUCCESS"
             );
@@ -29,6 +36,7 @@
                 account => account.status === "ACTIVE"
             );
 
+            // Update the summary cards
             document.getElementById("total-customers").textContent =
                 customers.length;
 
@@ -47,7 +55,8 @@
             document.getElementById("connection-indicator")
                 .classList.add("online");
 
-            const recent = transactions.slice(-6).reverse();
+            // API returns transactions newest first, so the first 6 are the most recent
+            const recent = transactions.slice(0, 6);
 
             document.getElementById("recent-transactions").innerHTML =
                 recent.map(transaction => {
@@ -67,6 +76,7 @@
                     </td>
                 </tr>`;
 
+        // API unreachable or error: mark the connection as offline and show the error in the table
         } catch (error) {
 
             document.getElementById("connection-label").textContent =
@@ -86,6 +96,7 @@
         }
     }
 
+    // Reload the data whenever the user navigates back to the dashboard
     window.addEventListener("bankcore:pagechange", event => {
 
         if (event.detail.page === "dashboard") {

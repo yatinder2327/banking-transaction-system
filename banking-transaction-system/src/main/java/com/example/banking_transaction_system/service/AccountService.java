@@ -17,6 +17,10 @@ import com.example.banking_transaction_system.enums.AccountStatus;
 import com.example.banking_transaction_system.repository.AccountRepository;
 import com.example.banking_transaction_system.repository.CustomerRepository;
 
+/**
+ * Business logic for bank accounts: open account (admin), request account (customer),
+ * approve/reject pending requests, change status and read account details.
+ */
 @Service
 public class AccountService {
 
@@ -31,6 +35,10 @@ public class AccountService {
         this.customerRepository = customerRepository;
     }
 
+    /**
+     * Admin opens an account for a customer. The account is ACTIVE immediately
+     * with zero balance. Uses the given account number or generates a new one.
+     */
     @Transactional
     public AccountResponse createAccount(CreateAccountRequest request) {
 
@@ -42,6 +50,7 @@ public class AccountService {
         ));
 
         String accountNumber;
+        // Custom account number: normalise to upper case and make sure it is not taken
         if (request.accountNumber() != null && !request.accountNumber().isBlank()) {
             accountNumber = request.accountNumber().trim().toUpperCase();
             if (accountRepository.existsByAccountNumber(accountNumber)) {
@@ -64,6 +73,7 @@ public class AccountService {
         return mapToResponse(savedAccount);
     }
 
+    // Customer requests a new account from the portal - it stays PENDING_APPROVAL until an admin approves it
     @Transactional
     public AccountResponse requestAccountForCustomer(Long customerId) {
         Customer customer = customerRepository.findById(customerId)
@@ -82,6 +92,7 @@ public class AccountService {
         return mapToResponse(savedAccount);
     }
 
+    // Approve a pending account request -> ACTIVE
     @Transactional
     public AccountResponse approveAccount(Long accountId) {
         Account account = findAccountOrThrow(accountId);
@@ -95,6 +106,7 @@ public class AccountService {
         return mapToResponse(accountRepository.save(account));
     }
 
+    // Reject a pending account request -> REJECTED
     @Transactional
     public AccountResponse rejectAccount(Long accountId) {
         Account account = findAccountOrThrow(accountId);
@@ -108,6 +120,7 @@ public class AccountService {
         return mapToResponse(accountRepository.save(account));
     }
 
+    // Admin sets any status (e.g. freeze or deactivate an account)
     @Transactional
     public AccountResponse updateAccountStatus(Long accountId, AccountStatus status) {
         Account account = findAccountOrThrow(accountId);
@@ -115,6 +128,7 @@ public class AccountService {
         return mapToResponse(accountRepository.save(account));
     }
 
+    // Loads the account or throws 404
     private Account findAccountOrThrow(Long accountId) {
         return accountRepository.findById(accountId)
             .orElseThrow(() -> new ResponseStatusException(
@@ -123,6 +137,7 @@ public class AccountService {
             ));
     }
 
+    // Random 16-character upper-case account number based on a UUID
     private String generateAccountNumber() {
         return UUID.randomUUID()
             .toString()
@@ -137,6 +152,7 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
+    // All accounts except the internal benchmark account (hidden from the UI)
     public List<AccountResponse> getAllAccounts() {
         return accountRepository.findAllWithCustomer()
             .stream()
@@ -154,6 +170,7 @@ public class AccountService {
     }
 
     @Transactional(readOnly = true)
+    // Accounts of one customer; 404 if the customer does not exist
     public List<AccountResponse> getAccountsByCustomer(Long customerId) {
         if (!customerRepository.existsById(customerId)) {
             throw new ResponseStatusException(
@@ -168,6 +185,7 @@ public class AccountService {
             .toList();
     }
 
+    // Converts the Account entity into the API response DTO
     private AccountResponse mapToResponse(Account account) {
         return new AccountResponse(
             account.getAccountId(),

@@ -1,6 +1,12 @@
 
+/**
+ * transaction.js - Deposit, Withdrawal, Fund Transfer and Transaction History pages (admin).
+ * The three transaction forms are generated from one config object (transactionForms),
+ * account inputs use a shared searchable dropdown, and the history table lists all transactions.
+ */
 (() => {
 
+    // Config for each form: target container, title, transaction id prefix, API endpoint and fields
     const transactionForms = {
 
         deposit: {
@@ -34,6 +40,7 @@
 
     };
 
+    // Creates a random transaction id like "DEP-1A2B3C4D5E6F" (used as idempotency key)
     function generateTxId(prefix) {
         const rand = (crypto?.randomUUID?.() || Math.random().toString(36).slice(2, 14))
             .replace(/-/g, "")
@@ -43,6 +50,7 @@
     }
 
 
+    // Fields that hold an account and must be converted to an account id before sending
     const ACCOUNT_FIELDS = ["accountId", "sourceAccountId", "destinationAccountId"];
 
     const ACCOUNT_DATALIST_ID = "tx-account-options";
@@ -60,12 +68,14 @@
         return list;
     }
 
+    // One <option> for the account dropdown: "id - number - name" with balance/status as label
     function accountOption(acc) {
         const value = `${acc.accountId} - ${acc.accountNumber} - ${acc.customerName || "Unknown"}`;
         const label = `${BankCore.money(acc.balance)}, ${acc.status}`;
         return `<option value="${BankCore.esc(value)}" label="${BankCore.esc(label)}"></option>`;
     }
 
+    // Loads all accounts from the API into the dropdown (and the cache used by resolveAccountId)
     async function loadAccountOptions() {
         const list = ensureAccountDatalist();
         try {
@@ -95,10 +105,12 @@
         return null;
     }
 
+    // Build each transaction form and attach its submit handler
     Object.entries(transactionForms).forEach(([key, config]) => {
 
         const container = document.getElementById(config.container);
 
+        // Render the form: account fields use the shared datalist, amount is numeric, transactionId is pre-filled
         container.innerHTML = `
 
             <div class="panel form-panel">
@@ -167,6 +179,7 @@
         `;
 
 
+        // Submit handler: convert input values, call the API and show the result
         document.getElementById(`${key}-form`).addEventListener(
             "submit",
             async event => {
@@ -183,10 +196,12 @@
                     new FormData(form).entries()
                 );
 
+                // Amount must be sent as a number
                 if (data.amount) {
                     data.amount = Number(data.amount);
                 }
 
+                // Convert every account input to an account id; stop with an error if it cannot be resolved
                 for (const field of ACCOUNT_FIELDS) {
                     if (!(field in data)) continue;
                     const id = resolveAccountId(data[field]);
@@ -216,6 +231,7 @@
                     result.className =
                         "result-message show " + (isRejected ? "error" : "ok");
 
+                    // Build a readable result line with message, transaction id and new balance(s)
                     const lines = [
                         response.message || ("Status: " + response.status),
                         "Transaction ID: " + response.transactionId
@@ -235,6 +251,7 @@
                         config.title + (isRejected ? " rejected." : " successful.")
                     );
 
+                    // Prepare a new transaction id for the next request
                     const txInput = form.querySelector('[name="transactionId"]');
                     if (txInput) {
                         txInput.value = generateTxId(config.prefix);
@@ -255,6 +272,7 @@
     });
 
 
+    // Load account options once at startup, and again whenever a transaction page is opened
     loadAccountOptions();
 
     window.addEventListener("bankcore:pagechange", event => {
@@ -269,6 +287,7 @@
     const historyContainer =
         document.getElementById("transaction-content");
 
+    // Build the transaction history page layout inside #transaction-content
     historyContainer.innerHTML = `
 
         <div class="panel">
@@ -316,12 +335,14 @@
     `;
 
 
+    // Shows account number with its id, or "—" when there is no account (e.g. source of a deposit)
     function accountLabel(number, id) {
         if (id == null) return "—";
         return `<code>${BankCore.esc(number || "")}</code> <small>(#${BankCore.esc(id)})</small>`;
     }
 
 
+    // Loads all transactions from the API and fills the history table
     async function loadTransactions() {
 
         const tbody = document.getElementById("transaction-rows");
@@ -366,10 +387,12 @@
     }
 
 
+    // Refresh button reloads the history table
     document.getElementById("load-transactions").onclick =
         loadTransactions;
 
 
+    // Load history when the user opens the Transaction History page
     window.addEventListener("bankcore:pagechange", event => {
 
         if (event.detail.page === "transactions") {

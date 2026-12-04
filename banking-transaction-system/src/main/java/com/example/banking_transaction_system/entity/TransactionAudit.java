@@ -5,6 +5,10 @@ import jakarta.persistence.*;
 
 import java.time.LocalDateTime;
 
+/**
+ * JPA entity for the "transaction_audit" table - audit trail of transaction processing.
+ * Records which thread processed which operation, its result and how long it took.
+ */
 @Entity
 @Table(name = "transaction_audit")
 public class TransactionAudit {
@@ -14,6 +18,7 @@ public class TransactionAudit {
     @Column(name = "audit_id")
     private Long auditId;
 
+    // A single transaction can have multiple audit entries
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "transaction_id", nullable = false)
     private BankTransaction transaction;
@@ -21,6 +26,7 @@ public class TransactionAudit {
     @Column(name = "event_timestamp", nullable = false)
     private LocalDateTime eventTimestamp;
 
+    // Name of the thread that processed the transaction (useful for concurrency analysis)
     @Column(name = "thread_name", length = 100)
     private String threadName;
 
@@ -30,6 +36,7 @@ public class TransactionAudit {
     @Column(nullable = false, length = 20)
     private String result;
 
+    // Time taken to process the operation, in milliseconds
     @Column(name = "duration_ms")
     private Long durationMs;
 

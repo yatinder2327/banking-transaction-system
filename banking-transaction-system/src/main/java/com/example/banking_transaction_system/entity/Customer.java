@@ -13,6 +13,10 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+/**
+ * JPA entity for the "customer" table - a bank customer's profile.
+ * One customer can own many accounts. Email and phone must be unique.
+ */
 @Entity 
 @Table(name="customer")
 public class Customer {
@@ -64,11 +68,13 @@ public class Customer {
     private String phone;
     @Column(name = "created_at",nullable = false)
     private LocalDateTime createdAt;
+    // All accounts of this customer (mapped by Account.customer)
     @OneToMany(mappedBy = "customer")
     private List<Account>accounts=new ArrayList<>();
     public Customer(){
 
     } 
+    // Sets created time just before the row is first inserted
     @PrePersist 
     protected void onCreate(){
         if(createdAt==null){

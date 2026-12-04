@@ -13,6 +13,9 @@ import com.example.banking_transaction_system.service.CustomerService;
 
 import jakarta.validation.Valid;
 
+/**
+ * Admin REST API for customers (/api/customers): create a customer and view customers.
+ */
 @RestController
 @RequestMapping("/api/customers")
 public class CustomerController {
@@ -23,6 +26,7 @@ public class CustomerController {
         this.customerService = customerService;
     }
 
+    // POST /api/customers - create a new customer
     @PostMapping
     public ResponseEntity<CustomerResponse> createCustomer(
             @Valid @RequestBody CreateCustomerRequest request) {
@@ -35,6 +39,7 @@ public class CustomerController {
             .body(response);
     }
 
+    // GET /api/customers/{customerId} - fetch one customer
     @GetMapping("/{customerId}")
     public ResponseEntity<CustomerResponse> getCustomerById(
             @PathVariable Long customerId) {
@@ -44,6 +49,7 @@ public class CustomerController {
         );
     }
 
+    // GET /api/customers - list all customers
     @GetMapping
     public ResponseEntity<List<CustomerResponse>> getAllCustomers() {
 

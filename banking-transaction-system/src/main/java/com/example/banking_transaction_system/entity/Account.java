@@ -18,6 +18,10 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
+/**
+ * JPA entity for the "account" table - a bank account owned by a customer.
+ * Holds the current balance and status (only ACTIVE accounts can transact).
+ */
 @Entity 
 @Table(name="account")
 
@@ -26,13 +30,16 @@ public class Account {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name="account_id")
     private  Long accountId;
+    // Many accounts can belong to one customer (loaded lazily)
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name="customer_id",nullable = false)
     private  Customer customer;
     @Column(name = "account_number",nullable = false,unique = true,length = 20)
     private  String accountNumber;
+    // Money is stored as BigDecimal (19 digits, 2 decimals) to avoid floating point errors
     @Column(nullable = false,precision = 19,scale = 2)
     private  BigDecimal balance=BigDecimal.ZERO;
+    // Status stored as text, e.g. "ACTIVE", "PENDING_APPROVAL"
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30, columnDefinition = "VARCHAR(30)")
     private  AccountStatus status=AccountStatus.ACTIVE;
@@ -41,6 +48,7 @@ public class Account {
     public Account(){
 
     }
+    // Sets default values just before the row is first inserted
     @PrePersist 
     protected void onCreate(){
         if(createdAt==null){

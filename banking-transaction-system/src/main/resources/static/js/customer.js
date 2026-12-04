@@ -1,8 +1,14 @@
 
+/**
+ * customer.js - "Customers" page of the admin dashboard.
+ * Renders the customer table and the "Register New Customer" form,
+ * loads customers from the API and creates new ones.
+ */
 (() => {
 
     const container = document.getElementById("customer-content");
 
+    // Build the page layout (table + registration form) inside #customer-content
     container.innerHTML = `
 
         <div class="panel">
@@ -83,6 +89,7 @@
     `;
 
 
+    // Loads all customers from the API and fills the table
     async function loadCustomers() {
 
         const tbody = document.getElementById("customer-rows");
@@ -122,10 +129,12 @@
     }
 
 
+    // Refresh button reloads the table
     document.getElementById("load-customers").onclick =
         loadCustomers;
 
 
+    // Registration form: send the form data to the API, then reset the form and reload the list
     document.getElementById("customer-form").addEventListener(
         "submit",
         async event => {
@@ -165,6 +174,7 @@
     );
 
 
+    // Load data when the user opens the Customers page
     window.addEventListener("bankcore:pagechange", event => {
 
         if (event.detail.page === "customers") {

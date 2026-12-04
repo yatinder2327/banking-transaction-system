@@ -13,6 +13,9 @@ import com.example.banking_transaction_system.dto.CustomerResponse;
 import com.example.banking_transaction_system.entity.Customer;
 import com.example.banking_transaction_system.repository.CustomerRepository;
 
+/**
+ * Business logic for customers (admin side): create, fetch one, list all.
+ */
 @Service
 public class CustomerService {
 
@@ -22,6 +25,7 @@ public class CustomerService {
         this.customerRepository = customerRepository;
     }
 
+    // Creates a customer after checking that email and phone are not already used
     @Transactional
     public CustomerResponse createCustomer(CreateCustomerRequest request) {
 
@@ -50,6 +54,7 @@ public class CustomerService {
         return mapToResponse(savedCustomer);
     }
 
+    // Fetch a customer by id or return 404
     @Transactional(readOnly = true)
     public CustomerResponse getCustomerById(Long customerId) {
 
@@ -63,6 +68,7 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
+    // All customers except the internal benchmark customer
     public List<CustomerResponse> getAllCustomers() {
 
         return customerRepository.findAll()
@@ -72,6 +78,7 @@ public class CustomerService {
             .toList();
     }
 
+    // Converts the Customer entity into the API response DTO
     private CustomerResponse mapToResponse(Customer customer) {
 
         return new CustomerResponse(

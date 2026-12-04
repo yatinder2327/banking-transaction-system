@@ -1,6 +1,12 @@
 
+/**
+ * auth.js - logic for login.html and signup.html.
+ * Handles the show/hide password button, submits the login/signup forms
+ * through the API and redirects the user based on their role.
+ */
 document.addEventListener("DOMContentLoaded", function () {
 
+    // Eye icon button: toggles the password field between hidden and visible text
     document.querySelectorAll(".password-toggle").forEach(function (button) {
         button.addEventListener("click", function () {
             const input = document.getElementById(button.dataset.target);
@@ -20,6 +26,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const messageBox = document.getElementById("auth-message");
 
+    // Shows a success/error message box above the form
     function showMessage(message, type) {
 
         messageBox.textContent = message;
@@ -29,6 +36,7 @@ document.addEventListener("DOMContentLoaded", function () {
         messageBox.hidden = false;
     }
 
+    // Converts form fields into a plain object, e.g. {email: "...", password: "..."}
     function getPayload(form) {
 
         return Object.fromEntries(
@@ -57,6 +65,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 showMessage("Login successful!", "success");
 
+                // Redirect by role: ADMIN -> admin dashboard, CUSTOMER -> customer portal
                 if (result.role === "ADMIN") {
 
                     window.location.replace("/Index.html");
@@ -108,6 +117,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
                 signupForm.reset();
 
+                // Give the user a moment to read the success message, then go to login
                 setTimeout(function () {
 
                     window.location.href = "/login.html";

@@ -9,6 +9,12 @@ import com.example.banking_transaction_system.enums.TransactionStatus;
 
 import jakarta.persistence.*;
 
+/**
+ * JPA entity for the "transactions" table - one deposit, withdrawal or transfer.
+ * - deposit:    only destinationAccount is set
+ * - withdrawal: only sourceAccount is set
+ * - transfer:   both source and destination accounts are set
+ */
 @Entity
 @Table(name = "transactions")
 public class BankTransaction {
@@ -17,6 +23,7 @@ public class BankTransaction {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // Business transaction id (unique) - also used to detect duplicate requests
     @Column(name = "transaction_id",
             nullable = false,
             unique = true,
@@ -38,6 +45,7 @@ public class BankTransaction {
     @JoinColumn(name = "destination_account_id")
     private Account destinationAccount;
 
+    // SUCCESS, FAILED or REJECTED
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private TransactionStatus status;
