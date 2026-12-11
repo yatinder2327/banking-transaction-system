@@ -43,6 +43,8 @@
                 </table>
             </div>
 
+            <div class="table-pager" id="customer-pager" hidden></div>
+
         </div>
 
         <div class="panel form-panel mt-3">
@@ -89,10 +91,24 @@
     `;
 
 
+    // Paginated customer table
+    const pager = Paginator.create({
+        tbody: document.getElementById("customer-rows"),
+        container: document.getElementById("customer-pager"),
+        renderRow: customer => `
+            <tr>
+                <td>${BankCore.esc(customer.customerId)}</td>
+                <td>${BankCore.esc(customer.name)}</td>
+                <td>${BankCore.esc(customer.email)}</td>
+                <td>${BankCore.esc(customer.phone)}</td>
+            </tr>
+        `,
+        emptyHtml: `<tr><td colspan="4" class="empty-cell">No customers found.</td></tr>`
+    });
+
+
     // Loads all customers from the API and fills the table
     async function loadCustomers() {
-
-        const tbody = document.getElementById("customer-rows");
 
         try {
 
@@ -100,31 +116,17 @@
                 API_CONFIG.endpoints.customers
             );
 
-            const customers = BankCore.rows(response);
-
-            tbody.innerHTML = customers.map(customer => `
-                <tr>
-                    <td>${BankCore.esc(customer.customerId)}</td>
-                    <td>${BankCore.esc(customer.name)}</td>
-                    <td>${BankCore.esc(customer.email)}</td>
-                    <td>${BankCore.esc(customer.phone)}</td>
-                </tr>
-            `).join("") ||
-            `<tr>
-                <td colspan="4" class="empty-cell">
-                    No customers found.
-                </td>
-            </tr>`;
+            pager.setData(BankCore.rows(response));
 
         } catch (error) {
 
-            tbody.innerHTML = `
+            pager.showMessage(`
                 <tr>
                     <td colspan="4" class="empty-cell">
                         ${BankCore.esc(error.message)}
                     </td>
                 </tr>
-            `;
+            `);
         }
     }
 

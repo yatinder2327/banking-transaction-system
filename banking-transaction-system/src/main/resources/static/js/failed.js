@@ -50,14 +50,32 @@
 
             </div>
 
+            <div class="table-pager" id="failed-pager" hidden></div>
+
         </div>
     `;
 
 
+    // Paginated failed transactions table
+    const pager = Paginator.create({
+        tbody: document.getElementById("failed-rows"),
+        container: document.getElementById("failed-pager"),
+        renderRow: record => `
+            <tr class="tx-row-failed">
+                <td>${BankCore.esc(record.transactionId)}</td>
+                <td>${BankCore.esc(record.accountId ?? "—")}</td>
+                <td>${BankCore.money(record.amount)}</td>
+                <td>${BankCore.esc(record.reason || record.failureReason)}</td>
+                <td>${BankCore.esc(record.errorCategory ?? "—")}</td>
+                <td>${BankCore.esc(record.createdAt ?? "—")}</td>
+            </tr>
+        `,
+        emptyHtml: `<tr><td colspan="6" class="empty-cell">No failed transactions found.</td></tr>`
+    });
+
+
     // Loads failed transaction records from the API and fills the table
     async function loadFailedTransactions() {
-
-        const tbody = document.getElementById("failed-rows");
 
         try {
 
@@ -65,51 +83,17 @@
                 API_CONFIG.endpoints.failed
             );
 
-            const records = BankCore.rows(response);
-
-            tbody.innerHTML = records.map(record => `
-
-                <tr class="tx-row-failed">
-
-                    <td>${BankCore.esc(record.transactionId)}</td>
-
-                    <td>${BankCore.esc(
-                        record.accountId ?? "—"
-                    )}</td>
-
-                    <td>${BankCore.money(record.amount)}</td>
-
-                    <td>${BankCore.esc(
-                        record.reason || record.failureReason
-                    )}</td>
-
-                    <td>${BankCore.esc(
-                        record.errorCategory ?? "—"
-                    )}</td>
-
-                    <td>${BankCore.esc(
-                        record.createdAt ?? "—"
-                    )}</td>
-
-                </tr>
-
-            `).join("") ||
-
-            `<tr>
-                <td colspan="6" class="empty-cell">
-                    No failed transactions found.
-                </td>
-            </tr>`;
+            pager.setData(BankCore.rows(response));
 
         } catch (error) {
 
-            tbody.innerHTML = `
+            pager.showMessage(`
                 <tr>
                     <td colspan="6" class="empty-cell">
                         ${BankCore.esc(error.message)}
                     </td>
                 </tr>
-            `;
+            `);
         }
     }
 

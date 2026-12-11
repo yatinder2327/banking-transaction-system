@@ -46,6 +46,8 @@
                 </table>
             </div>
 
+            <div class="table-pager" id="account-pager" hidden></div>
+
         </div>
 
 
@@ -125,10 +127,28 @@
     }
 
 
+    // Paginated account table (stays on the current page after Approve/Freeze/etc.)
+    const pager = Paginator.create({
+        tbody: document.getElementById("account-rows"),
+        container: document.getElementById("account-pager"),
+        renderRow: account => `
+            <tr>
+                <td>${BankCore.esc(account.accountId)}</td>
+                <td>${BankCore.esc(account.accountNumber)}</td>
+                <td>${BankCore.esc(
+                    account.customerName ?? account.customer?.name ?? account.customerId
+                )}</td>
+                <td>${BankCore.money(account.balance)}</td>
+                <td>${BankCore.status(account.status)}</td>
+                <td>${renderActions(account)}</td>
+            </tr>
+        `,
+        emptyHtml: `<tr><td colspan="6" class="empty-cell">No accounts found.</td></tr>`
+    });
+
+
     // Loads all accounts from the API and fills the table
     async function loadAccounts() {
-
-        const tbody = document.getElementById("account-rows");
 
         try {
 
@@ -136,35 +156,17 @@
                 API_CONFIG.endpoints.accounts
             );
 
-            const accounts = BankCore.rows(response);
-
-            tbody.innerHTML = accounts.map(account => `
-                <tr>
-                    <td>${BankCore.esc(account.accountId)}</td>
-                    <td>${BankCore.esc(account.accountNumber)}</td>
-                    <td>${BankCore.esc(
-                        account.customerName ?? account.customer?.name ?? account.customerId
-                    )}</td>
-                    <td>${BankCore.money(account.balance)}</td>
-                    <td>${BankCore.status(account.status)}</td>
-                    <td>${renderActions(account)}</td>
-                </tr>
-            `).join("") ||
-            `<tr>
-                <td colspan="6" class="empty-cell">
-                    No accounts found.
-                </td>
-            </tr>`;
+            pager.setData(BankCore.rows(response));
 
         } catch (error) {
 
-            tbody.innerHTML = `
+            pager.showMessage(`
                 <tr>
                     <td colspan="6" class="empty-cell">
                         ${BankCore.esc(error.message)}
                     </td>
                 </tr>
-            `;
+            `);
         }
     }
 

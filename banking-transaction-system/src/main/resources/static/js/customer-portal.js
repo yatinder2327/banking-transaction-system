@@ -160,7 +160,7 @@
     async function loadProfile() {
         const user = await Api.get(API_CONFIG.endpoints.auth.me);
         if (user.role !== "CUSTOMER") {
-            window.location.replace("/Index.html");
+            window.location.replace("/index.html");
             return null;
         }
         const name = user.fullName || "Customer";
@@ -181,8 +181,22 @@
      * and the account dropdowns of all forms. If there is no ACTIVE account, the transaction
      * forms are hidden and a message explains why (pending approval or no account yet).
      */
+    // Paginated "My Accounts" table
+    const accountsPager = Paginator.create({
+        tbody: document.getElementById("my-accounts-rows"),
+        container: document.getElementById("my-accounts-pager"),
+        renderRow: a => `
+            <tr>
+                <td>${esc(a.accountId)}</td>
+                <td><code>${esc(a.accountNumber)}</code></td>
+                <td>${money(a.balance)}</td>
+                <td>${statusPill(a.status)}</td>
+                <td>${esc(a.createdAt)}</td>
+            </tr>
+        `
+    });
+
     async function loadAccounts() {
-        const tbody = document.getElementById("my-accounts-rows");
         const cardsContainer = document.getElementById("my-account-cards");
         try {
             const accounts = await Api.get("/api/me/accounts");
@@ -215,23 +229,19 @@
                 `;
             }).join("");
 
-            tbody.innerHTML = visibleAccounts.map(a => `
-                <tr>
-                    <td>${esc(a.accountId)}</td>
-                    <td><code>${esc(a.accountNumber)}</code></td>
-                    <td>${money(a.balance)}</td>
-                    <td>${statusPill(a.status)}</td>
-                    <td>${esc(a.createdAt)}</td>
-                </tr>
-            `).join("") || `
-                <tr>
-                    <td colspan="5" class="empty-cell">
-                        ${rejectedAccounts.length > 0
-                            ? "Your previous account request was rejected. Go to \"Request Account\" to submit a new one."
-                            : "No accounts yet. Go to \"Request Account\" to open one."}
-                    </td>
-                </tr>
-            `;
+            if (visibleAccounts.length > 0) {
+                accountsPager.setData(visibleAccounts);
+            } else {
+                accountsPager.showMessage(`
+                    <tr>
+                        <td colspan="5" class="empty-cell">
+                            ${rejectedAccounts.length > 0
+                                ? "Your previous account request was rejected. Go to \"Request Account\" to submit a new one."
+                                : "No accounts yet. Go to \"Request Account\" to open one."}
+                        </td>
+                    </tr>
+                `);
+            }
 
             const dashAlert = document.getElementById("dashboard-gate-alert");
             const banners = document.querySelectorAll(".service-gate-banner");
@@ -267,7 +277,7 @@
                 });
             }
         } catch (err) {
-            tbody.innerHTML = `<tr><td colspan="5" class="empty-cell">${esc(err.message)}</td></tr>`;
+            accountsPager.showMessage(`<tr><td colspan="5" class="empty-cell">${esc(err.message)}</td></tr>`);
         }
     }
 
@@ -277,9 +287,34 @@
         return `${esc(number || "")} <small>(#${esc(id)})</small>`;
     }
 
-    // Renders the full history table (with type filter) and the 6 most recent transactions on the dashboard
-    function renderTransactionTable() {
-        const fullBody = document.getElementById("my-tx-rows");
+    // One transaction row (used by both the paginated history table and the dashboard "recent" table)
+    function renderTxRow(tx) {
+        const rowClass = `tx-row-${String(tx.status || "").toLowerCase()}`;
+        return `
+        <tr class="${rowClass}">
+            <td>${esc(tx.transactionId)}</td>
+            <td>${esc(tx.type)}</td>
+            <td>${accountLabel(tx.sourceAccountNumber, tx.sourceAccountId)}</td>
+            <td>${accountLabel(tx.destinationAccountNumber, tx.destinationAccountId)}</td>
+            <td>${money(tx.amount)}</td>
+            <td>${statusPill(tx.status)}</td>
+            <td>${esc(tx.createdAt)}</td>
+        </tr>`;
+    }
+
+    const emptyTxRow = `<tr><td colspan="7" class="empty-cell">No transactions recorded yet.</td></tr>`;
+
+    // Paginated "My Transactions" table
+    const txPager = Paginator.create({
+        tbody: document.getElementById("my-tx-rows"),
+        container: document.getElementById("my-tx-pager"),
+        renderRow: renderTxRow,
+        emptyHtml: emptyTxRow
+    });
+
+    // Renders the full history table (with type filter) and the 6 most recent transactions on the dashboard.
+    // resetPage = true jumps back to page 1 (used when the filter changes).
+    function renderTransactionTable(resetPage) {
         const recentBody = document.getElementById("recent-tx-rows");
         const typeFilter = document.getElementById("tx-type-filter")?.value || "ALL";
 
@@ -287,24 +322,8 @@
             ? cachedTransactions
             : cachedTransactions.filter(t => t.type === typeFilter);
 
-        const renderRows = list => list.map(tx => {
-            const rowClass = `tx-row-${String(tx.status || "").toLowerCase()}`;
-            return `
-            <tr class="${rowClass}">
-                <td>${esc(tx.transactionId)}</td>
-                <td>${esc(tx.type)}</td>
-                <td>${accountLabel(tx.sourceAccountNumber, tx.sourceAccountId)}</td>
-                <td>${accountLabel(tx.destinationAccountNumber, tx.destinationAccountId)}</td>
-                <td>${money(tx.amount)}</td>
-                <td>${statusPill(tx.status)}</td>
-                <td>${esc(tx.createdAt)}</td>
-            </tr>`;
-        }).join("") || `
-            <tr><td colspan="7" class="empty-cell">No transactions recorded yet.</td></tr>
-        `;
-
-        fullBody.innerHTML = renderRows(filtered);
-        recentBody.innerHTML = renderRows(cachedTransactions.slice(0, 6));
+        txPager.setData(filtered, resetPage === true);
+        recentBody.innerHTML = cachedTransactions.slice(0, 6).map(renderTxRow).join("") || emptyTxRow;
     }
 
     // Loads the customer's transactions and updates the "successful transactions" counter
@@ -317,13 +336,13 @@
             renderTransactionTable();
         } catch (err) {
             const errRow = `<tr><td colspan="7" class="empty-cell">${esc(err.message)}</td></tr>`;
-            document.getElementById("my-tx-rows").innerHTML = errRow;
+            txPager.showMessage(errRow);
             document.getElementById("recent-tx-rows").innerHTML = errRow;
         }
     }
 
-    // Re-render the history table when the type filter changes
-    document.getElementById("tx-type-filter").addEventListener("change", renderTransactionTable);
+    // Re-render the history table (from page 1) when the type filter changes
+    document.getElementById("tx-type-filter").addEventListener("change", () => renderTransactionTable(true));
 
     // "Request Account" button: asks the server to create a new PENDING account
     document.getElementById("request-account-btn").addEventListener("click", async () => {

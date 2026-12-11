@@ -68,7 +68,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 // Redirect by role: ADMIN -> admin dashboard, CUSTOMER -> customer portal
                 if (result.role === "ADMIN") {
 
-                    window.location.replace("/Index.html");
+                    window.location.replace("/index.html");
 
                 } else {
 
@@ -94,9 +94,34 @@ document.addEventListener("DOMContentLoaded", function () {
     // SIGNUP
     if (signupForm) {
 
+        const passwordInput = document.getElementById("signup-password");
+        const confirmInput = document.getElementById("signup-confirm-password");
+        const confirmFeedback = document.getElementById("confirm-password-feedback");
+
+        // Returns true when both password fields match; also toggles the inline error
+        function checkPasswordsMatch() {
+            const matches = passwordInput.value === confirmInput.value;
+            const showError = !matches && confirmInput.value.length > 0;
+            confirmInput.classList.toggle("is-invalid", showError);
+            confirmFeedback.classList.toggle("d-block", showError);
+            return matches;
+        }
+
+        // Live feedback while the user types in either field
+        passwordInput.addEventListener("input", checkPasswordsMatch);
+        confirmInput.addEventListener("input", checkPasswordsMatch);
+
         signupForm.addEventListener("submit", async function (event) {
 
             event.preventDefault();
+
+            if (!checkPasswordsMatch()) {
+                showMessage("Password and Confirm Password do not match.", "danger");
+                confirmInput.focus();
+                return;
+            }
+
+            messageBox.hidden = true;
 
             const button = document.getElementById("signup-button");
 

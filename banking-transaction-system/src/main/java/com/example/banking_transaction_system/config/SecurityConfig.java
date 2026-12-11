@@ -78,10 +78,10 @@ public class SecurityConfig {
 
             .authorizeHttpRequests(auth -> auth
 
-                // Public pages and resources
+                // Public pages and resources.
+                // "/" is handled by HomeController, which redirects to the right page for the user.
                 .requestMatchers(
                     "/",
-                    "/index.html",
                     "/login.html",
                     "/signup.html",
                     "/css/**",
@@ -92,8 +92,8 @@ public class SecurityConfig {
                     "/api/auth/login"
                 ).permitAll()
 
-                // Admin dashboard
-                .requestMatchers("/Index.html").hasRole("ADMIN")
+                // Admin dashboard (file name is lower-case index.html; matchers are case-sensitive)
+                .requestMatchers("/index.html").hasRole("ADMIN")
 
                 // Customer dashboard and self-service APIs
                 .requestMatchers("/customer-home.html").hasRole("CUSTOMER")

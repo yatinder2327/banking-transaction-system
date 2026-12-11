@@ -95,7 +95,7 @@
 
                 </div>
 
-                <div class="mb-4">
+                <div class="mb-3">
 
                     <label class="form-label">Password</label>
 
@@ -106,6 +106,7 @@
                                name="password"
                                minlength="8"
                                maxlength="72"
+                               placeholder="Minimum 8 characters"
                                required>
                         <button type="button"
                                 class="password-toggle"
@@ -115,9 +116,31 @@
                         </button>
                     </div>
 
-                    <small class="text-muted">
-                        Minimum 8 characters.
-                    </small>
+                </div>
+
+                <div class="mb-4">
+
+                    <label class="form-label">Confirm Password</label>
+
+                    <div class="password-field">
+                        <input type="password"
+                               class="form-control"
+                               id="signup-confirm-password"
+                               name="confirmPassword"
+                               minlength="8"
+                               maxlength="72"
+                               required>
+                        <button type="button"
+                                class="password-toggle"
+                                data-target="signup-confirm-password"
+                                aria-label="Show password">
+                            <i class="fa-regular fa-eye"></i>
+                        </button>
+                    </div>
+
+                    <div class="invalid-feedback" id="confirm-password-feedback">
+                        Passwords do not match.
+                    </div>
 
                 </div>
 

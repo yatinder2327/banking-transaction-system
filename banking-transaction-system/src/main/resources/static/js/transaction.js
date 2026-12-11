@@ -331,6 +331,8 @@
 
             </div>
 
+            <div class="table-pager" id="transaction-pager" hidden></div>
+
         </div>
     `;
 
@@ -342,10 +344,29 @@
     }
 
 
+    // Paginated transaction history table
+    const historyPager = Paginator.create({
+        tbody: document.getElementById("transaction-rows"),
+        container: document.getElementById("transaction-pager"),
+        renderRow: transaction => {
+            const rowClass = `tx-row-${String(transaction.status || "").toLowerCase()}`;
+            return `
+            <tr class="${rowClass}">
+                <td>${BankCore.esc(transaction.transactionId)}</td>
+                <td>${BankCore.esc(transaction.type)}</td>
+                <td>${accountLabel(transaction.sourceAccountNumber, transaction.sourceAccountId)}</td>
+                <td>${accountLabel(transaction.destinationAccountNumber, transaction.destinationAccountId)}</td>
+                <td>${BankCore.money(transaction.amount)}</td>
+                <td>${BankCore.status(transaction.status)}</td>
+                <td>${BankCore.esc(transaction.createdAt)}</td>
+            </tr>`;
+        },
+        emptyHtml: `<tr><td colspan="7" class="empty-cell">No transactions found.</td></tr>`
+    });
+
+
     // Loads all transactions from the API and fills the history table
     async function loadTransactions() {
-
-        const tbody = document.getElementById("transaction-rows");
 
         try {
 
@@ -353,36 +374,17 @@
                 API_CONFIG.endpoints.transactions
             );
 
-            const transactions = BankCore.rows(response);
-
-            tbody.innerHTML = transactions.map(transaction => {
-                const rowClass = `tx-row-${String(transaction.status || "").toLowerCase()}`;
-                return `
-                <tr class="${rowClass}">
-                    <td>${BankCore.esc(transaction.transactionId)}</td>
-                    <td>${BankCore.esc(transaction.type)}</td>
-                    <td>${accountLabel(transaction.sourceAccountNumber, transaction.sourceAccountId)}</td>
-                    <td>${accountLabel(transaction.destinationAccountNumber, transaction.destinationAccountId)}</td>
-                    <td>${BankCore.money(transaction.amount)}</td>
-                    <td>${BankCore.status(transaction.status)}</td>
-                    <td>${BankCore.esc(transaction.createdAt)}</td>
-                </tr>`;
-            }).join("") ||
-            `<tr>
-                <td colspan="7" class="empty-cell">
-                    No transactions found.
-                </td>
-            </tr>`;
+            historyPager.setData(BankCore.rows(response));
 
         } catch (error) {
 
-            tbody.innerHTML = `
+            historyPager.showMessage(`
                 <tr>
                     <td colspan="7" class="empty-cell">
                         ${BankCore.esc(error.message)}
                     </td>
                 </tr>
-            `;
+            `);
         }
     }
 

@@ -57,14 +57,33 @@
 
             </div>
 
+            <div class="table-pager" id="audit-pager" hidden></div>
+
         </div>
     `;
 
 
+    // Paginated audit trail table
+    const pager = Paginator.create({
+        tbody: document.getElementById("audit-rows"),
+        container: document.getElementById("audit-pager"),
+        renderRow: record => `
+            <tr>
+                <td>${BankCore.esc(record.transactionId)}</td>
+                <td>${BankCore.esc(record.timestamp || record.createdAt)}</td>
+                <td>${BankCore.esc(record.threadName || record.thread)}</td>
+                <td>${BankCore.esc(record.operation)}</td>
+                <td>${BankCore.status(record.result || record.status)}</td>
+                <td>${BankCore.esc(record.durationMs ?? "—")}</td>
+                <td>${BankCore.esc(record.errorCategory ?? "—")}</td>
+            </tr>
+        `,
+        emptyHtml: `<tr><td colspan="7" class="empty-cell">No audit records found.</td></tr>`
+    });
+
+
     // Loads audit records from the API and fills the table
     async function loadAudit() {
-
-        const tbody = document.getElementById("audit-rows");
 
         try {
 
@@ -72,53 +91,17 @@
                 API_CONFIG.endpoints.audit
             );
 
-            const records = BankCore.rows(response);
-
-            tbody.innerHTML = records.map(record => `
-
-                <tr>
-                    <td>${BankCore.esc(record.transactionId)}</td>
-
-                    <td>${BankCore.esc(
-                        record.timestamp || record.createdAt
-                    )}</td>
-
-                    <td>${BankCore.esc(
-                        record.threadName || record.thread
-                    )}</td>
-
-                    <td>${BankCore.esc(record.operation)}</td>
-
-                    <td>${BankCore.status(
-                        record.result || record.status
-                    )}</td>
-
-                    <td>${BankCore.esc(
-                        record.durationMs ?? "—"
-                    )}</td>
-
-                    <td>${BankCore.esc(
-                        record.errorCategory ?? "—"
-                    )}</td>
-                </tr>
-
-            `).join("") ||
-
-            `<tr>
-                <td colspan="7" class="empty-cell">
-                    No audit records found.
-                </td>
-            </tr>`;
+            pager.setData(BankCore.rows(response));
 
         } catch (error) {
 
-            tbody.innerHTML = `
+            pager.showMessage(`
                 <tr>
                     <td colspan="7" class="empty-cell">
                         ${BankCore.esc(error.message)}
                     </td>
                 </tr>
-            `;
+            `);
         }
     }
 

@@ -1,4 +1,3 @@
-
 package com.example.banking_transaction_system.dto;
 
 import jakarta.validation.constraints.Email;
@@ -26,7 +25,10 @@ public record SignupRequest(
 
     @NotBlank
     @Size(min = 8, max = 72)
-    String password
+    String password,
+
+    @NotBlank
+    String confirmPassword
 
 ) {
 }

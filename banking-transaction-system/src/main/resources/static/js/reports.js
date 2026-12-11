@@ -36,7 +36,8 @@
             title: "Accounts Over N Transactions",
             description: "Frequently active bank accounts.",
             icon: "fa-fire",
-            chartType: "bar"
+            chartType: "bar",
+            hasNInput: true   // shows a number box so the user can choose N
         },
         {
             key: "customerHistory",
@@ -69,9 +70,17 @@
                         </div>
                     </div>
 
-                    <button class="btn btn-soft" data-report="${report.key}">
-                        Run Report <i class="fa-solid fa-arrow-right"></i>
-                    </button>
+                    <div class="d-flex align-items-center gap-2">
+                        ${report.hasNInput ? `
+                            <label class="small text-muted mb-0" for="report-n-input">N =</label>
+                            <input type="number" id="report-n-input" class="form-control form-control-sm"
+                                   min="0" step="1" value="5" style="width: 80px;"
+                                   title="Show accounts with more than N transactions">
+                        ` : ""}
+                        <button class="btn btn-soft" data-report="${report.key}">
+                            Run Report <i class="fa-solid fa-arrow-right"></i>
+                        </button>
+                    </div>
                 </div>
             `).join("")}
         </div>
@@ -256,6 +265,27 @@
         pre.hidden = !pre.hidden;
     });
 
+    // Typing in the N box re-runs the "Accounts Over N" report automatically
+    // (waits 500 ms after the last keystroke); Enter runs it immediately
+    const nInput = document.getElementById("report-n-input");
+    if (nInput) {
+        const runOverN = () => container.querySelector('[data-report="accountsOverN"]').click();
+        let typingTimer = null;
+
+        nInput.addEventListener("input", () => {
+            clearTimeout(typingTimer);
+            if (nInput.value.trim() === "") return;   // wait until a value is typed
+            typingTimer = setTimeout(runOverN, 500);
+        });
+
+        nInput.addEventListener("keydown", e => {
+            if (e.key === "Enter") {
+                clearTimeout(typingTimer);
+                runOverN();
+            }
+        });
+    }
+
     // "Run Report" buttons: fetch the report and show table + chart
     container.querySelectorAll("[data-report]").forEach(button => {
         button.addEventListener("click", async () => {
@@ -266,14 +296,30 @@
             const rawBtn = document.getElementById("toggle-raw-json");
             const output = document.getElementById("report-output");
 
-            document.getElementById("report-result-title").textContent = meta?.title || "Report Analytics";
+            // For "Accounts Over N", read and validate N from the input box
+            let n = null;
+            if (meta?.hasNInput) {
+                const nInput = document.getElementById("report-n-input");
+                n = Number(nInput.value);
+                if (nInput.value.trim() === "" || !Number.isInteger(n) || n < 0) {
+                    document.getElementById("report-result-title").textContent = meta.title;
+                    document.getElementById("report-result-subtitle").textContent =
+                        "Please enter a valid whole number (0 or more) for N.";
+                    nInput.focus();
+                    return;
+                }
+            }
+
+            document.getElementById("report-result-title").textContent =
+                n !== null ? `Accounts Over ${n} Transactions` : (meta?.title || "Report Analytics");
             document.getElementById("report-result-subtitle").textContent = "Executing SQL query...";
             emptyState.hidden = true;
             visualWrap.hidden = true;
             output.hidden = true;
 
             try {
-                const endpoint = API_CONFIG.endpoints.reports[key];
+                let endpoint = API_CONFIG.endpoints.reports[key];
+                if (n !== null) endpoint += `?n=${n}`;
                 const result = await Api.get(endpoint);
                 const rows = Array.isArray(result) ? result : BankCore.rows(result);
 

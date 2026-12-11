@@ -188,7 +188,7 @@ mvnw.cmd spring-boot:run
 ./mvnw spring-boot:run
 ```
 
-The application starts on **http://localhost:8888**. Log in with the admin email and password from `local.properties`.
+The application starts on **http://localhost:8888**, which opens the login page. Log in with the admin email and password from `local.properties`.
 
 ## Demo walkthrough
 

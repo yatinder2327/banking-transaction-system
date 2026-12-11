@@ -50,6 +50,14 @@ public class AuthService {
         String email = request.email().trim().toLowerCase(Locale.ROOT);
         String phone = request.phone().trim();
 
+        if (!request.password().equals(request.confirmPassword())) {
+
+            throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Password and Confirm Password do not match"
+            );
+        }
+
         if (userRepository.existsByEmailIgnoreCase(email)
                 || customerRepository.existsByEmail(email)) {
 

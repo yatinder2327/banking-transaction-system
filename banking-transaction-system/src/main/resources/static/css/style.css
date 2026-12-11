@@ -647,6 +647,12 @@ button {
     border-color: #e1e7f0;
 }
 
+/* Keep room on the right for the dropdown arrow so it never overlaps the text */
+.form-select {
+    padding-right: 32px;
+    background-position: right 10px center;
+}
+
 .form-control:focus,
 .form-select:focus {
     border-color: var(--blue);
@@ -786,4 +792,74 @@ button {
     border: 0;
     font-size: 19px;
     color: var(--ink);
+}
+
+/* PAGINATION */
+
+.table-pager {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 14px 4px 0;
+    margin-top: 6px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+    color: var(--muted);
+}
+
+.table-pager[hidden] {
+    display: none;
+}
+
+.table-pager strong {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.pager-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.pager-size {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+
+.pager-size .form-select {
+    width: auto;
+    border-color: var(--line);
+}
+
+.table-pager .page-link {
+    min-width: 32px;
+    text-align: center;
+    color: var(--ink);
+    border-color: var(--line);
+    font-size: 13px;
+}
+
+.table-pager .page-link:hover {
+    background: var(--blue-light);
+    color: var(--blue);
+}
+
+.table-pager .page-item.active .page-link {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #fff;
+}
+
+.table-pager .page-item.disabled .page-link {
+    color: #c3cad6;
+    background: #fff;
+}
+
+.table-pager .page-link:focus {
+    box-shadow: 0 0 0 3px rgba(49, 91, 232, 0.15);
 }
