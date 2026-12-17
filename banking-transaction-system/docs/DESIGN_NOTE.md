@@ -15,6 +15,7 @@ flowchart TB
     subgraph App["Spring Boot application (port 8888)"]
         direction TB
         subgraph Controllers["REST controllers"]
+            HOME["HomeController<br/>/ → page for the user's role"]
             AUTHC["AuthController<br/>/api/auth (public)"]
             PORTAL["CustomerPortalController<br/>/api/me (CUSTOMER)"]
             ADMINC["Customer · Account · Transaction<br/>Audit · FailedTransaction controllers<br/>(ADMIN)"]
@@ -38,7 +39,7 @@ flowchart TB
     AUTH_UI --> SEC
     ADMIN_UI --> SEC
     CUST_UI --> SEC
-    SEC --> AUTHC & PORTAL & ADMINC & REPORT & PERF
+    SEC --> HOME & AUTHC & PORTAL & ADMINC & REPORT & PERF
     AUTHC --> AUTHS
     PORTAL --> CUSTS
     PORTAL --> TXS
@@ -61,10 +62,10 @@ flowchart TB
 
 **Layers**
 
-- **Clients:** plain HTML/CSS/JS pages in `src/main/resources/static`. After login, `auth.js` sends an `ADMIN` to `index.html` and a `CUSTOMER` to `customer-home.html`.
+- **Clients:** plain HTML/CSS/JS pages in `src/main/resources/static`. After login, `auth.js` sends an `ADMIN` to `index.html` and a `CUSTOMER` to `customer-home.html`. The list tables (customers, accounts, transactions, audit trail, failed transactions, and the customer portal's accounts and history) use `pagination.js`, a small client-side paginator with 10, 25 or 50 rows per page. The server still returns the full list.
 - **Spring Security:** session-based login (`/api/auth/login`), a CSRF token in a cookie, and role checks: `/api/me/**` is for `CUSTOMER`; `/api/customers`, `/api/accounts`, `/api/transactions`, `/api/audit`, `/api/failed-transactions`, `/api/reports` and `/api/performance` are for `ADMIN`. The pages are protected the same way: `index.html` (admin dashboard) needs `ADMIN` and `customer-home.html` needs `CUSTOMER`; only `login.html`, `signup.html`, CSS and JS are public. `HomeController` sends `/` to the right page for the user's role (or to the login page when not logged in).
 - **Controllers:** thin REST layer. The admin and the customer portal call the same `TransactionService` methods, so every money movement follows the same locking and audit rules. Customer endpoints first check that the account (for a transfer, the source account) belongs to the logged-in customer. Read-only list endpoints (`AuditController`, `FailedTransactionController`) read their repository directly, since they have no business rules.
-- **Services:** business rules and transaction boundaries. `TransactionService` handles deposit, withdraw and transfer. `AccountService` handles account requests and approval (`PENDING_APPROVAL` → `ACTIVE` / `REJECTED`).
+- **Services:** business rules and transaction boundaries. `TransactionService` handles deposit, withdraw and transfer. `AccountService` handles account requests and approval (`PENDING_APPROVAL` → `ACTIVE` / `REJECTED`). `AuthService` handles signup: it checks that `password` and `confirmPassword` match and that the email and phone are unused, then creates the customer and its `CUSTOMER` login together. Every service has Mockito unit tests (54 in total) that run without a database.
 - **Concurrency:** `PerformanceController` runs benchmark jobs on a bounded `ExecutorService` (`Executors.newFixedThreadPool`). Every worker calls the same `TransactionService.deposit`, so correctness under load comes from database row locks, not from Java locks.
 - **Persistence:** Spring Data JPA for entities. `JdbcTemplate` runs the aggregate report SQL and deletes benchmark data afterwards. HikariCP keeps up to 30 connections.
 - **Startup:** `AdminUserInitializer` creates the first `ADMIN` user from `BANK_ADMIN_*` settings if that email does not exist yet. `SchemaMigrationRunner` widens `account.status` to `VARCHAR(30)` on older databases so `PENDING_APPROVAL` fits.

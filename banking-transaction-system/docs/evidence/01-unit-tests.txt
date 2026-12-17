@@ -1,5 +1,5 @@
-﻿[INFO] Scanning for projects...
-[INFO] Loaded 24730 auto-discovered prefixes for remote repository central (prefixes-central.txt)
+[INFO] Scanning for projects...
+[INFO] Loaded 24878 auto-discovered prefixes for remote repository central (prefixes-central.txt)
 [INFO] 
 [INFO] ---------------< com.example:banking-transaction-system >---------------
 [INFO] Building  0.0.1-SNAPSHOT
@@ -8,7 +8,7 @@
 [INFO] 
 [INFO] --- resources:3.5.0:resources (default-resources) @ banking-transaction-system ---
 [INFO] Copying 1 resource from src\main\resources to target\classes
-[INFO] Copying 23 resources from src\main\resources to target\classes
+[INFO] Copying 24 resources from src\main\resources to target\classes
 [INFO] 
 [INFO] --- compiler:3.16.0:compile (default-compile) @ banking-transaction-system ---
 [INFO] Nothing to compile - all classes are up to date.
@@ -25,22 +25,46 @@
 [INFO] -------------------------------------------------------
 [INFO]  T E S T S
 [INFO] -------------------------------------------------------
+[INFO] Running com.example.banking_transaction_system.AccountServiceUnitTest
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+[INFO] Tests run: 20, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 2.172 s -- in com.example.banking_transaction_system.AccountServiceUnitTest
+[INFO] Running com.example.banking_transaction_system.AuthServiceUnitTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.201 s -- in com.example.banking_transaction_system.AuthServiceUnitTest
+[INFO] Running com.example.banking_transaction_system.CustomerServiceUnitTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.038 s -- in com.example.banking_transaction_system.CustomerServiceUnitTest
+[INFO] Running com.example.banking_transaction_system.CustomUserDetailsServiceUnitTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.018 s -- in com.example.banking_transaction_system.CustomUserDetailsServiceUnitTest
+[INFO] Running com.example.banking_transaction_system.TransactionServiceRulesUnitTest
+09:29:06.495 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TRF-1 account=acctId=1(****1001) thread=main operation=TRANSFER result=REJECTED durationMs=3 errorCategory=INVALID_TRANSACTION
+09:29:06.519 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TRF-1 account=acctId=1(****1001)->acctId=2(****1002) thread=main operation=TRANSFER result=REJECTED durationMs=0 errorCategory=INSUFFICIENT_BALANCE
+09:29:06.527 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TRF-1 account=acctId=1(****1001)->acctId=2(****1002) thread=main operation=TRANSFER result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.539 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=DEPOSIT result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.549 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=DEPOSIT result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.558 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=DEPOSIT result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.565 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=DEPOSIT result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.573 [main] INFO com.example.banking_transaction_system.service.TransactionService -- txId=DEP-C7A45CFC766B account=acctId=1(****1001) thread=main operation=DEPOSIT result=SUCCESS durationMs=0 errorCategory=NONE
+09:29:06.589 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=WITHDRAWAL result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.595 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=WITHDRAWAL result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.603 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=WITHDRAWAL result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.611 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=WITHDRAWAL result=REJECTED durationMs=0 errorCategory=ACCOUNT_INACTIVE
+09:29:06.618 [main] INFO com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=WITHDRAWAL result=SUCCESS durationMs=0 errorCategory=NONE
+[INFO] Tests run: 14, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.450 s -- in com.example.banking_transaction_system.TransactionServiceRulesUnitTest
 [INFO] Running com.example.banking_transaction_system.TransactionServiceUnitTest
-11:29:15.446 [main] INFO com.example.banking_transaction_system.service.TransactionService -- txId=TRF-ORDER account=acctId=5(****1005)->acctId=1(****1001) thread=main operation=TRANSFER result=SUCCESS durationMs=9 errorCategory=NONE
-11:29:15.508 [main] INFO com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=DEPOSIT result=SUCCESS durationMs=1 errorCategory=NONE
-11:29:15.518 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=DUP-1 account=N/A thread=main operation=DEPOSIT result=REJECTED durationMs=0 errorCategory=DUPLICATE_TRANSACTION
-11:29:15.526 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-0 account=N/A thread=main operation=WITHDRAWAL result=FAILED durationMs=0 errorCategory=INVALID_TRANSACTION
-11:29:15.536 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-2 account=acctId=1(****1001) thread=main operation=WITHDRAWAL result=REJECTED durationMs=1 errorCategory=INSUFFICIENT_BALANCE
-11:29:15.543 [main] ERROR com.example.banking_transaction_system.service.TransactionService -- txId=TXN-404 account=acctId=999 thread=main operation=DEPOSIT result=FAILED durationMs=0 errorCategory=ACCOUNT_NOT_FOUND
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.488 s -- in com.example.banking_transaction_system.TransactionServiceUnitTest
+09:29:06.756 [main] INFO com.example.banking_transaction_system.service.TransactionService -- txId=TRF-ORDER account=acctId=5(****1005)->acctId=1(****1001) thread=main operation=TRANSFER result=SUCCESS durationMs=2 errorCategory=NONE
+09:29:06.780 [main] INFO com.example.banking_transaction_system.service.TransactionService -- txId=TXN-1 account=acctId=1(****1001) thread=main operation=DEPOSIT result=SUCCESS durationMs=1 errorCategory=NONE
+09:29:06.792 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=DUP-1 account=acctId=unknown thread=main operation=DEPOSIT result=REJECTED durationMs=1 errorCategory=DUPLICATE_TRANSACTION
+09:29:06.802 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-0 account=N/A thread=main operation=WITHDRAWAL result=FAILED durationMs=0 errorCategory=INVALID_TRANSACTION
+09:29:06.815 [main] WARN com.example.banking_transaction_system.service.TransactionService -- txId=TXN-2 account=acctId=1(****1001) thread=main operation=WITHDRAWAL result=REJECTED durationMs=1 errorCategory=INSUFFICIENT_BALANCE
+09:29:06.827 [main] ERROR com.example.banking_transaction_system.service.TransactionService -- txId=TXN-404 account=acctId=999 thread=main operation=DEPOSIT result=FAILED durationMs=0 errorCategory=ACCOUNT_NOT_FOUND
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in com.example.banking_transaction_system.TransactionServiceUnitTest
 [INFO] 
 [INFO] Results:
 [INFO] 
-[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
+[INFO] Tests run: 54, Failures: 0, Errors: 0, Skipped: 0
 [INFO] 
 [INFO] ------------------------------------------------------------------------
 [INFO] BUILD SUCCESS
 [INFO] ------------------------------------------------------------------------
-[INFO] Total time:  4.365 s
-[INFO] Finished at: 2026-12-04T11:29:15+05:30
+[INFO] Total time:  6.454 s
+[INFO] Finished at: 2026-12-14T09:29:06+05:30
 [INFO] ------------------------------------------------------------------------

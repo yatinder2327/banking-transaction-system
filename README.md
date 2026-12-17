@@ -46,7 +46,7 @@ A Spring Boot service that processes deposits, withdrawals and transfers concurr
 | Concurrency engine | A bounded `ExecutorService` (fixed thread pool) runs up to 100,000 generated transactions with 1–32 workers and reports time, success, failure and TPS. |
 | Reports | The five required reports, available as SQL scripts, REST endpoints and a UI page. |
 | Structured logging | SLF4J + Logback with transaction ID, masked account, thread, operation, result, duration and error category. Logs go to the console and to a rolling file. |
-| Web UI | Admin dashboard (customers, accounts, transactions, audit trail, failed transactions, reports, performance testing) and a customer portal, with session login and role-based access. |
+| Web UI | Admin dashboard (customers, accounts, transactions, audit trail, failed transactions, reports, performance testing) and a customer portal, with session login and role-based access. Visiting `/` sends each user to the right page for their role. The customer, account, transaction, audit and failed-transaction tables, and the customer portal's tables, are paginated (10, 25 or 50 rows per page). |
 
 ## Tech stack
 
@@ -69,7 +69,7 @@ flowchart LR
     UI["Web UI<br/>(admin + customer)"] -->|JSON over HTTP| SEC
     Client["REST client<br/>(Postman / curl)"] -->|JSON over HTTP| SEC
     subgraph App["Spring Boot application"]
-        SEC["Spring Security<br/>session + CSRF + roles"] --> C["Controllers<br/>Auth · CustomerPortal (/api/me)<br/>Transaction · Account · Customer<br/>Audit · FailedTransaction · Report · Performance"]
+        SEC["Spring Security<br/>session + CSRF + roles"] --> C["Controllers<br/>Home (/) · Auth · CustomerPortal (/api/me)<br/>Transaction · Account · Customer<br/>Audit · FailedTransaction · Report · Performance"]
         C --> POOL["Bounded ExecutorService<br/>1–32 workers"]
         C --> S["Services<br/>TransactionService (@Transactional, row locks)<br/>AccountService · CustomerService · AuthService"]
         POOL --> S
@@ -83,6 +83,7 @@ flowchart LR
 - **Controllers** accept JSON, validate it with Bean Validation (`@Valid`) and return DTOs, never entities. The admin endpoints and the customer portal call the same `TransactionService`, so every money movement follows the same rules.
 - **Services** hold the business rules and own the transaction boundary (`@Transactional`).
 - **Repositories** run the database calls. `AccountRepository.findByAccountIdForUpdate` takes a pessimistic write lock on the account row. Report SQL runs through `JdbcTemplate`.
+- **HomeController** handles `/`: it redirects an `ADMIN` to `index.html`, a `CUSTOMER` to `customer-home.html` and anyone not logged in to `login.html`.
 - **PerformanceController** submits generated transactions to a fixed-size thread pool and collects results through futures.
 
 The detailed architecture diagram and the ER diagram are in the [design note](banking-transaction-system/docs/DESIGN_NOTE.md#1-system-architecture).
@@ -109,7 +110,7 @@ banking-transaction-system/                 ← repository root
     └── src/
         ├── main/java/com/example/banking_transaction_system/
         │   ├── config/       security, admin bootstrap, schema migration
-        │   ├── controller/   REST endpoints
+        │   ├── controller/   REST endpoints, plus HomeController for the `/` redirect
         │   ├── service/      business logic and transaction boundaries
         │   ├── repository/   Spring Data JPA repositories
         │   ├── entity/       Customer, Account, BankTransaction, TransactionAudit, FailedTransaction, AppUser
@@ -118,8 +119,9 @@ banking-transaction-system/                 ← repository root
         │   └── exception/    custom exceptions + GlobalExceptionHandler
         ├── main/resources/
         │   ├── application.properties, logback-spring.xml
-        │   └── static/       admin UI (index.html), customer portal, login/signup, css, js
-        └── test/java/...     unit and concurrency integration tests
+        │   └── static/       admin UI (index.html), customer portal, login/signup, css,
+        │                     js (one script per page, plus pagination.js for tables)
+        └── test/java/...     service unit tests (Mockito) and concurrency integration tests
 ```
 
 ## Getting started
@@ -201,13 +203,13 @@ This follows the demo flow from the assignment briefing.
 5. **Concurrency test:** run the integration tests (see [Running the tests](#running-the-tests)).
 6. **Performance and SQL evidence:** use **Performance Testing** (50,000 transactions with 1, 5, 10 and 20 workers) and **SQL Reports**. Run `database/explain_analysis.sql` for query plans.
 
-Customers can sign up at `/signup.html`, request accounts (admin approves them under **Accounts**), and run their own deposits, withdrawals and transfers from the customer portal.
+Customers can sign up at `/signup.html` (the password must be typed twice and match), request accounts (admin approves them under **Accounts**), and run their own deposits, withdrawals and transfers from the customer portal.
 
 ## Running the tests
 
 ```bash
-# Unit tests only (no database needed)
-mvnw.cmd test -Dtest=TransactionServiceUnitTest
+# Unit tests only (no database needed): 54 tests in 6 classes
+mvnw.cmd test -Dtest=*UnitTest
 
 # All tests, including the concurrency integration tests (needs MySQL)
 set DB_PASSWORD=<your-mysql-password>        # macOS / Linux: export DB_PASSWORD=...
@@ -222,8 +224,13 @@ The integration tests run against the real MySQL database and are skipped when `
 | `idempotency_duplicateTransactionId_doesNotApplyTwice` | Sending the same `transactionId` twice changes the balance only once. |
 | `concurrentOppositeTransfers_deadlockFreeAndConservesTotalBalance` | Five A→B and five B→A transfers on a 4-thread pool finish without deadlock, and the total of both balances is unchanged. |
 | `TransactionServiceUnitTest` (6 tests) | Deposit, insufficient balance, duplicate ID, missing account, invalid amount, and lower-ID-first lock order for transfers. |
+| `TransactionServiceRulesUnitTest` (14 tests) | Deposits and withdrawals rejected for every non-`ACTIVE` status, withdrawing the exact balance leaves zero, a missing `transactionId` is generated, rejected transfers (insufficient balance, frozen destination, same account) change neither balance, and `PERF-` rows are hidden from the ledger. |
+| `AccountServiceUnitTest` (20 tests) | Admin-opened accounts (custom number normalised, generated number, duplicate number, unknown customer), customer requests start `PENDING_APPROVAL`, approve/reject only from `PENDING_APPROVAL` (checked for every other status), freezing, not-found cases and hiding the benchmark account. |
+| `CustomerServiceUnitTest` (6 tests) | Create a customer, duplicate email or phone (`409`), fetch by ID, not found, and hiding the benchmark customer. |
+| `AuthServiceUnitTest` (6 tests) | Signup creates a customer and a linked `CUSTOMER` login, password mismatch (`400`), email already used by a login or a customer (`409`), phone already used (`409`), and the current-user lookup. |
+| `CustomUserDetailsServiceUnitTest` (2 tests) | Login lookup returns the user with its role, and an unknown email throws `UsernameNotFoundException`. |
 
-Recorded output: [01-unit-tests.txt](banking-transaction-system/docs/evidence/01-unit-tests.txt), [02-integration-tests.txt](banking-transaction-system/docs/evidence/02-integration-tests.txt).
+The counts include parameterized tests, which run once per account status. Recorded output: [01-unit-tests.txt](banking-transaction-system/docs/evidence/01-unit-tests.txt), [02-integration-tests.txt](banking-transaction-system/docs/evidence/02-integration-tests.txt).
 
 ## Performance test
 
@@ -324,7 +331,7 @@ Clients must read `status`, not only the HTTP code: a rejected request is a vali
 | Method | Endpoint | Description |
 |---|---|---|
 | `GET` | `/auth/csrf` | CSRF token (public) |
-| `POST` | `/auth/signup` | Customer self-registration (public) |
+| `POST` | `/auth/signup` | Customer self-registration (public). Body: `fullName`, `email`, `phone`, `password` (8–72 characters), `confirmPassword` (must match, otherwise `400`) |
 | `POST` | `/auth/login` | Start a session (public) |
 | `GET` | `/auth/me` | Current user and role |
 | `POST` | `/auth/logout` | End the session |
